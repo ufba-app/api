@@ -246,7 +246,7 @@ describe('memória: papéis do time e Administração (HTTP)', () => {
     void back;
     const s = await json(await web('GET', '/admin/memory/sync', cFulana));
     expect(s.failing).toHaveLength(1);
-    expect(s.failing[0]).toMatchObject({ email: 'beltrano@ufba.br', attempts: 1, lastError: 'unavailable' });
+    expect(s.failing[0]).toMatchObject({ email: 'beltrano@ufba.br', attempts: 1, lastError: 'unavailable@listGrants' });
     expect(JSON.stringify(s)).not.toMatch(/aim_|CANARIO/);
   });
 });

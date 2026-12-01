@@ -36,6 +36,10 @@ export class InMemoryUserRepo extends MemoryUserRepository {
   async markReady(userId: string) {
     this.rows.get(userId)!.status = 'ready';
   }
+  async reset(userId: string) {
+    const row = this.rows.get(userId);
+    if (row?.status === 'ready') Object.assign(row, { status: 'creating', proxyCredentialId: null, proxyKey: null });
+  }
 }
 
 export class InMemoryDeviceRepo extends DeviceAuthorizationRepository {

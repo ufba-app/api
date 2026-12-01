@@ -70,4 +70,18 @@ export class PrismaMemoryUserRepository extends MemoryUserRepository {
   async markReady(userId: string): Promise<void> {
     await this.prisma.memoryUser.updateMany({ where: { userId, status: 'creating' }, data: { status: 'ready' } });
   }
+
+  async reset(userId: string): Promise<void> {
+    await this.prisma.memoryUser.updateMany({
+      where: { userId, status: 'ready' },
+      data: {
+        status: 'creating',
+        proxyCredentialId: null,
+        proxyKeyCiphertext: null,
+        proxyKeyIv: null,
+        proxyKeyAuthTag: null,
+        proxyKeyRotatedAt: null,
+      },
+    });
+  }
 }

@@ -35,6 +35,9 @@ class Repo extends MemoryUserRepository {
     Object.assign(this.row!, { proxyCredentialId: i.credentialId, proxyKey: i.key, displayName: i.displayName });
     return true;
   }
+  async reset(): Promise<void> {
+    /* sem uso neste teste */
+  }
   async markReady() {
     this.row!.status = 'ready';
   }
