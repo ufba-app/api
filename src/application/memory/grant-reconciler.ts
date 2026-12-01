@@ -139,10 +139,18 @@ export class GrantReconciler extends MemoryGrantSync {
       const have = actual.find((g) => keyOf(g.workspace, g.project) === k);
       if (have?.level === e.level) continue;
       // Projeto sempre `restricted` antes do primeiro grant (cinto e suspensório do NEW_PROJECTS_RESTRICTED).
-      await this.tagged('setProjectAccess', () =>
-        this.d.admin.setProjectAccess(e.project.workspace, e.project.project, 'restricted'),
+      const { workspace, project } = e.project;
+      const restrict = () => this.tagged('setProjectAccess', () => this.d.admin.setProjectAccess(workspace, project, 'restricted'));
+      // Projeto novo ainda não existe no memory (404): o primeiro grant o cria; aí restringe de novo (agora tem de existir).
+      const existed = await restrict().then(
+        () => true,
+        (err: unknown) => {
+          if (err instanceof MemoryAdminError && err.kind === 'not_found') return false;
+          throw err;
+        },
       );
-      await this.tagged('grant', () => this.d.admin.grant(username, e.project.workspace, e.project.project, e.level));
+      await this.tagged('grant', () => this.d.admin.grant(username, workspace, project, e.level));
+      if (!existed) await restrict();
     }
     for (const g of actual) {
       if (!want.has(keyOf(g.workspace, g.project))) {

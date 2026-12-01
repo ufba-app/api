@@ -107,6 +107,15 @@ describe('Meus projetos, reconciliador e saída da conta (contra o fake do ai-me
       expect(grantsOf(FULANA)).toHaveLength(2);
     });
 
+    it('ai-memory real: projeto novo ainda não existe (access dá 404); o grant o cria e depois fica restrito', async () => {
+      fake.strictProjects = true;
+      const p = await svc.create(FULANA, 'Projeto novo');
+      expect(p.sync).toBe('ok');
+      expect(jobs.jobs.size).toBe(0);
+      expect(fake.projects.has(`ufba-alunos/${p.project}`)).toBe(true);
+      expect(grantsOf(FULANA)).toEqual([`ufba-alunos/${p.project}:write`]);
+    });
+
     it('nome repetido da mesma pessoa é recusado; de outra pessoa pode', async () => {
       await svc.create(FULANA, 'Meu TCC');
       await expect(svc.create(FULANA, 'meu tcc')).rejects.toMatchObject({ code: 'project_name_taken', status: 409 });

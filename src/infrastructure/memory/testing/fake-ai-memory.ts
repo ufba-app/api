@@ -52,6 +52,8 @@ export interface RecordedRequest {
  */
 export class FakeAiMemory {
   readonly users: FakeUser[] = [];
+  /** Como o ai-memory real: `projects/access` dá 404 para projeto que ainda não existe; o primeiro grant o cria. */
+  strictProjects = false;
   readonly credentials: FakeCredential[] = [];
   readonly grants: { username: string; workspace: string; project: string; level: string }[] = [];
   readonly projects = new Map<string, { workspace_name: string; project_name: string }>();
@@ -131,6 +133,9 @@ export class FakeAiMemory {
         return this.reply(res, 200, { user: u });
       }
       if (method === 'POST' && seg[3] === 'grant') {
+        if (this.strictProjects && !this.projects.has(`${body.workspace}/${body.project}`)) {
+          this.projects.set(`${body.workspace}/${body.project}`, { workspace_name: body.workspace, project_name: body.project });
+        }
         const g = this.grants.find((x) => x.username === u.username && x.workspace === body.workspace && x.project === body.project);
         if (g) g.level = body.level;
         else this.grants.push({ username: u.username, workspace: body.workspace, project: body.project, level: body.level });
@@ -167,6 +172,9 @@ export class FakeAiMemory {
       }
     }
     if (method === 'POST' && path === '/admin/projects/access') {
+      if (this.strictProjects && !this.projects.has(`${body.workspace}/${body.project}`)) {
+        return this.reply(res, 404, { error: 'project not found' });
+      }
       this.projects.set(`${body.workspace}/${body.project}`, { workspace_name: body.workspace, project_name: body.project });
       return this.reply(res, 200, { ...body, changed: true });
     }
