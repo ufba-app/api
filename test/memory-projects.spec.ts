@@ -97,6 +97,16 @@ describe('Meus projetos, reconciliador e saída da conta (contra o fake do ai-me
       expect(await new DbProjectRegistry(projects).isRegistered('ufba-alunos', 'outro')).toBe(false);
     });
 
+    it('usuário sumiu no memory (linha local ready): o sync recria usuário e chave e concede o acesso', async () => {
+      await svc.create(FULANA, 'Primeiro');
+      fake.users.length = 0; // memory refeito: o usuário não existe mais lá
+      fake.grants.length = 0;
+      const p = await svc.create(FULANA, 'Segundo');
+      expect(p.sync).toBe('ok');
+      expect(jobs.jobs.size).toBe(0);
+      expect(grantsOf(FULANA)).toHaveLength(2);
+    });
+
     it('nome repetido da mesma pessoa é recusado; de outra pessoa pode', async () => {
       await svc.create(FULANA, 'Meu TCC');
       await expect(svc.create(FULANA, 'meu tcc')).rejects.toMatchObject({ code: 'project_name_taken', status: 409 });
@@ -109,7 +119,8 @@ describe('Meus projetos, reconciliador e saída da conta (contra o fake do ai-me
       const p = await svc.create(FULANA, 'Offline');
       expect(p.sync).toBe('pending');
       const job = jobs.jobs.get(FULANA)!;
-      expect(job).toMatchObject({ attempts: 1, lastError: 'unavailable' });
+      expect(job).toMatchObject({ attempts: 1 });
+      expect(job.lastError).toMatch(/^unavailable@/);
       expect(job.nextRunAt.getTime()).toBe(clock + backoffMs(1));
       expect(backoffMs(1)).toBe(30_000);
       expect(backoffMs(2)).toBe(60_000);

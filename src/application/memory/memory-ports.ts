@@ -50,6 +50,8 @@ export class MemoryAdminError extends Error {
   constructor(
     readonly kind: MemoryErrorKind,
     readonly status?: number,
+    /** Chamada administrativa que falhou (só o nome, sem argumentos): vai para o `lastError` do job de sync. */
+    readonly op?: string,
   ) {
     super(`memory ${kind}${status ? ` (${status})` : ''}`);
     this.name = 'MemoryAdminError';
@@ -106,6 +108,8 @@ export abstract class MemoryUserRepository {
     input: { credentialId: string; key: EncryptedSecret; displayName: string | null },
   ): Promise<boolean>;
   abstract markReady(userId: string): Promise<void>;
+  /** Volta a linha para `creating` e apaga a chave de repasse: o usuário sumiu no memory e será recriado. */
+  abstract reset(userId: string): Promise<void>;
 }
 
 /** Ferramenta como o /mcp do ai-memory a descreve. */

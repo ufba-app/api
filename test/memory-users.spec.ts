@@ -43,6 +43,9 @@ class MemoryRepo extends MemoryUserRepository {
     Object.assign(row, { proxyCredentialId: input.credentialId, proxyKey: input.key, displayName: input.displayName });
     return true;
   }
+  async reset(): Promise<void> {
+    /* sem uso neste teste */
+  }
   async markReady(userId: string) {
     if (this.failMarkReadyOnce) {
       this.failMarkReadyOnce = false;

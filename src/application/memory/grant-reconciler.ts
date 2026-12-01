@@ -1,4 +1,4 @@
-import { GrantLevel, MemoryAdmin, MemoryAdminError, MemoryProjectInfo } from './memory-ports';
+import { GrantLevel, MemoryAdmin, MemoryAdminError, MemoryGrant, MemoryProjectInfo } from './memory-ports';
 import { memoryUsernameOf, MemoryUsers } from './memory-users';
 import {
   MemoryGrantSync,
@@ -98,7 +98,8 @@ export class GrantReconciler extends MemoryGrantSync {
       }
       const prev = await this.d.jobs.find(userId);
       const attempts = (prev?.attempts ?? 0) + 1;
-      const code = e instanceof MemoryAdminError ? `${e.kind}${e.status ? `:${e.status}` : ''}` : 'error';
+      const code =
+        e instanceof MemoryAdminError ? `${e.kind}${e.status ? `:${e.status}` : ''}${e.op ? `@${e.op}` : ''}` : 'error';
       await this.d.jobs.schedule(userId, attempts, new Date(this.now() + backoffMs(attempts)), code);
       return false;
     }
@@ -119,21 +120,44 @@ export class GrantReconciler extends MemoryGrantSync {
     const desired = await this.effectiveFor(userId);
     const ready = await this.d.users.isReady(userId);
     if (!ready && desired.length === 0) return;
-    const { username } = await this.d.users.ensure(userId);
+    let { username } = await this.tagged('ensureUser', () => this.d.users.ensure(userId));
 
     const managed = new Set((await this.d.projects.listAll()).map((p) => keyOf(p.workspace, p.project)));
-    const actual = (await this.d.admin.listGrants(username)).filter((g) => managed.has(keyOf(g.workspace, g.project)));
+    let grants: MemoryGrant[];
+    try {
+      grants = await this.tagged('listGrants', () => this.d.admin.listGrants(username));
+    } catch (e) {
+      if (!(e instanceof MemoryAdminError && e.kind === 'not_found')) throw e;
+      // Linha local `ready`, mas o usuário não existe mais no memory (apagado ou servidor refeito): recria e tenta de novo.
+      ({ username } = await this.tagged('recreateUser', () => this.d.users.recreate(userId)));
+      grants = await this.tagged('listGrants', () => this.d.admin.listGrants(username));
+    }
+    const actual = grants.filter((g) => managed.has(keyOf(g.workspace, g.project)));
     const want = new Map(desired.map((e) => [keyOf(e.project.workspace, e.project.project), e]));
 
     for (const [k, e] of want) {
       const have = actual.find((g) => keyOf(g.workspace, g.project) === k);
       if (have?.level === e.level) continue;
       // Projeto sempre `restricted` antes do primeiro grant (cinto e suspensório do NEW_PROJECTS_RESTRICTED).
-      await this.d.admin.setProjectAccess(e.project.workspace, e.project.project, 'restricted');
-      await this.d.admin.grant(username, e.project.workspace, e.project.project, e.level);
+      await this.tagged('setProjectAccess', () =>
+        this.d.admin.setProjectAccess(e.project.workspace, e.project.project, 'restricted'),
+      );
+      await this.tagged('grant', () => this.d.admin.grant(username, e.project.workspace, e.project.project, e.level));
     }
     for (const g of actual) {
-      if (!want.has(keyOf(g.workspace, g.project))) await this.d.admin.revokeGrant(username, g.workspace, g.project);
+      if (!want.has(keyOf(g.workspace, g.project))) {
+        await this.tagged('revokeGrant', () => this.d.admin.revokeGrant(username, g.workspace, g.project));
+      }
+    }
+  }
+
+  /** Marca o erro do memory com a chamada que falhou (só o nome), para o `lastError` dizer onde quebrou. */
+  private async tagged<T>(op: string, fn: () => Promise<T>): Promise<T> {
+    try {
+      return await fn();
+    } catch (e) {
+      if (e instanceof MemoryAdminError && !e.op) throw new MemoryAdminError(e.kind, e.status, op);
+      throw e;
     }
   }
 

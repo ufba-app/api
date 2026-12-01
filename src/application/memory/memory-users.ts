@@ -39,6 +39,12 @@ export class MemoryUsers {
     return p;
   }
 
+  /** O usuário sumiu no memory (404): descarta o estado local e recria usuário e chave de repasse. */
+  async recreate(userId: string): Promise<EnsuredMemoryUser> {
+    await this.repo.reset(userId);
+    return this.ensure(userId);
+  }
+
   /** A conta da pessoa no memory já está pronta (sem criar nada). */
   async isReady(userId: string): Promise<boolean> {
     return (await this.repo.find(userId))?.status === 'ready';
