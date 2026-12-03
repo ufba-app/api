@@ -173,12 +173,13 @@ export class ClassroomLive implements LiveSource {
         http.getJson<{ courseWorkMaterial?: GcMaterialPost[] }>(rt, `${c}/courseWorkMaterials`, p),
         http.getJson<{ announcements?: GcAnnouncement[] }>(rt, `${c}/announcements`, p),
       ]);
-      return [
+      const itens: AtividadeViva[] = [
         ...(avisos.announcements ?? []).map((a) => ({
           id: a.id,
           tipo: 'aviso' as const,
           titulo: (a.text ?? '').split('\n')[0].slice(0, 120) || 'Aviso',
           descricao: a.text || undefined,
+          ...datasDe(a),
           url: a.alternateLink,
           ...materiais_(a.materials, (d) => refDe(cursoId, 'a', a.id, d)),
         })),
@@ -188,6 +189,7 @@ export class ClassroomLive implements LiveSource {
           titulo: w.title ?? 'Tarefa',
           descricao: w.description || undefined,
           prazo: prazoDe(w),
+          ...datasDe(w),
           url: w.alternateLink,
           ...materiais_(w.materials, (d) => refDe(cursoId, 't', w.id, d)),
         })),
@@ -196,10 +198,16 @@ export class ClassroomLive implements LiveSource {
           tipo: 'material' as const,
           titulo: m.title ?? 'Material',
           descricao: m.description || undefined,
+          ...datasDe(m),
           url: m.alternateLink,
           ...materiais_(m.materials, (d) => refDe(cursoId, 'm', m.id, d)),
         })),
       ];
+      // Mais recentes primeiro, para listar por data de postagem; sem data (não deveria ocorrer) vai ao fim, na ordem original.
+      return itens
+        .map((x, n) => ({ x, n }))
+        .sort((a, b) => (b.x.criadoEm?.getTime() ?? -Infinity) - (a.x.criadoEm?.getTime() ?? -Infinity) || a.n - b.n)
+        .map(({ x }) => x);
     });
   }
 
@@ -244,6 +252,17 @@ export class ClassroomLive implements LiveSource {
     });
     return r.courses ?? [];
   }
+}
+
+/** `creationTime`/`updateTime` da Classroom API (RFC 3339, UTC) viram `criadoEm`/`atualizadoEm`; ausentes ou inválidos são omitidos. */
+function datasDe(x: { creationTime?: string; updateTime?: string }): { criadoEm?: Date; atualizadoEm?: Date } {
+  const d = (s?: string): Date | undefined => {
+    const v = s ? new Date(s) : undefined;
+    return v && !Number.isNaN(v.getTime()) ? v : undefined;
+  };
+  const criadoEm = d(x.creationTime);
+  const atualizadoEm = d(x.updateTime);
+  return { ...(criadoEm ? { criadoEm } : {}), ...(atualizadoEm ? { atualizadoEm } : {}) };
 }
 
 function prazoDe(w: GcCourseWork): Date | undefined {

@@ -37,6 +37,10 @@ export interface AtividadeViva {
   secao?: string;
   descricao?: string;
   prazo?: Date;
+  /** Data de postagem na fonte. Só quando a fonte informa (hoje, o Classroom); nunca inventada. */
+  criadoEm?: Date;
+  /** Última alteração na fonte. Só quando a fonte informa (hoje, o Classroom). */
+  atualizadoEm?: Date;
   url?: string;
   anexos: AnexoVivo[];
   /** Links externos citados na atividade. */
