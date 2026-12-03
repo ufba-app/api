@@ -148,7 +148,7 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
         'Conteúdo de UMA matéria (útil para estudar para uma prova): tarefas (com descrição e prazo), materiais, avisos, provas e fóruns. Moodle: anexos ' +
         'com `ref` para `baixar_anexo` e `forumId` para `ver_forum`; links do Google Drive/Docs postados pelo professor também ' +
         'viram anexos com `ref` `gdrive1.…` (Docs e Apresentações saem em PDF, Planilhas em XLSX): use `baixar_anexo` com essa `ref` e NÃO abra o link do Drive direto (ele pede login); pasta do Drive vira um anexo por arquivo de dentro (vídeo, arquivo grande e subpasta ficam em `abrirNoNavegador`). Classroom: arquivos em `abrirNoNavegador` ' +
-        '(links do Drive que a pessoa abre no próprio navegador). Use o `id` de `listar_cursos` ou o `cursoId` de ' +
+        '(links do Drive que a pessoa abre no próprio navegador); cada item traz `criadoEm` (data da postagem) e `atualizadoEm` (ISO 8601, UTC) e a lista vem da postagem mais recente para a mais antiga (Moodle e SIGAA não informam essas datas). Use o `id` de `listar_cursos` ou o `cursoId` de ' +
         '`prazos`, com a mesma `fonte` e `conta`. ' + AO_VIVO,
       inputSchema: { fonte: FONTE, conta: CONTA, cursoId: z.string() },
     },

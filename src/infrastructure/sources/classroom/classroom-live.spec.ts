@@ -98,6 +98,8 @@ describe('ClassroomLive', () => {
             {
               id: 'w1',
               title: 'Lista 1',
+              creationTime: '2026-09-03T14:00:00.000Z',
+              updateTime: '2026-09-04T10:00:00.000Z',
               description: 'Resolver 1 a 10',
               dueDate: { year: 2026, month: 11, day: 10 },
               materials: [{ driveFile: { driveFile: { id: 'd1', title: 'lista1.pdf', alternateLink: 'https://drive/d1' } } }],
@@ -106,15 +108,32 @@ describe('ClassroomLive', () => {
         };
       }
       if (path.endsWith('/courseWorkMaterials')) {
-        return { courseWorkMaterial: [{ id: 'm1', title: 'Slides', materials: [{ link: { url: 'https://ex.com', title: 'Site' } }] }] };
+        return { courseWorkMaterial: [{ id: 'm1', title: 'Slides', creationTime: '2026-10-06T12:30:00Z', materials: [{ link: { url: 'https://ex.com', title: 'Site' } }] }] };
       }
-      return { announcements: [{ id: 'a1', text: 'Aula cancelada\nAté quinta', materials: [{ driveFile: { driveFile: { id: 'd2', title: 'print.png' } } }] }] };
+      return { announcements: [{ id: 'a1', text: 'Aula cancelada\nAté quinta', creationTime: 'lixo', materials: [{ driveFile: { driveFile: { id: 'd2', title: 'print.png' } } }] }] };
     });
     const r = await live.verCurso(gmail, '111');
     expect(caminhos(api).sort()).toEqual(['courses/111/announcements', 'courses/111/courseWork', 'courses/111/courseWorkMaterials']);
     expect(r.find((a) => a.id === 'a1')).toMatchObject({ tipo: 'aviso', titulo: 'Aula cancelada', anexos: [{ nome: 'print.png', ref: '111:a:a1:d2' }] });
     expect(r.find((a) => a.id === 'w1')).toMatchObject({ tipo: 'tarefa', anexos: [{ nome: 'lista1.pdf', ref: '111:t:w1:d1' }] });
     expect(r.find((a) => a.id === 'm1')).toMatchObject({ tipo: 'material', anexos: [], abrirNoNavegador: [{ nome: 'Site', url: 'https://ex.com' }] });
+  });
+
+  it('verCurso: criadoEm/atualizadoEm da Classroom, mais recentes primeiro; data inválida ou ausente é omitida', async () => {
+    const { live } = google((path) => {
+      if (path.endsWith('/courseWork')) {
+        return { courseWork: [{ id: 'w1', title: 'L1', creationTime: '2026-09-03T14:00:00.000Z', updateTime: '2026-09-04T10:00:00.000Z' }] };
+      }
+      if (path.endsWith('/courseWorkMaterials')) return { courseWorkMaterial: [{ id: 'm1', title: 'S', creationTime: '2026-10-06T12:30:00Z' }] };
+      return { announcements: [{ id: 'a1', text: 'x', creationTime: 'lixo' }, { id: 'a2', text: 'y' }] };
+    });
+    const r = await live.verCurso(gmail, '111');
+    expect(r.map((a) => a.id)).toEqual(['m1', 'w1', 'a1', 'a2']);
+    expect(r[0].criadoEm?.toISOString()).toBe('2026-10-06T12:30:00.000Z');
+    expect(r[0].atualizadoEm).toBeUndefined();
+    expect(r[1].criadoEm?.toISOString()).toBe('2026-09-03T14:00:00.000Z');
+    expect(r[1].atualizadoEm?.toISOString()).toBe('2026-09-04T10:00:00.000Z');
+    expect('criadoEm' in r[2]).toBe(false);
   });
 
   it('ids e refs inválidos não chegam ao Google', async () => {
