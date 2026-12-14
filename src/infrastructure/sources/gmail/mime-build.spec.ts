@@ -119,4 +119,11 @@ describe('buildRawMessage', () => {
     expect(head).toContain('<ok@x>');
     expect(head).toContain('<ok2@x>');
   });
+
+  it('assunto ASCII com "=?" é codificado; Message-ID não-ASCII é recusado; "%" no endereço é recusado', () => {
+    const { head } = parse(buildRawMessage(FROM, base({ subject: '=?UTF-8?B?QQ==?=' })));
+    expect(head).not.toContain('Subject: =?UTF-8?B?QQ==?=\r\n');
+    expect(() => buildRawMessage(FROM, base(), { messageId: '<a\u2028b@x>', references: '' })).toThrow();
+    expect(() => buildRawMessage(FROM, base({ to: ['a%b@ufba.br'] }))).toThrow();
+  });
 });

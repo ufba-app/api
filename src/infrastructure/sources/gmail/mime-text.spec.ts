@@ -49,4 +49,10 @@ describe('mimeToText', () => {
   it('sem corpo devolve texto vazio', () => {
     expect(mimeToText({ mimeType: 'multipart/mixed', parts: [] })).toBe('');
   });
+
+  it('multipart aninhado além do limite de profundidade é ignorado, sem estourar a pilha', () => {
+    let p: GmailPayload = { mimeType: 'text/plain', body: { data: Buffer.from('fundo').toString('base64url') } };
+    for (let i = 0; i < 5000; i++) p = { mimeType: 'multipart/mixed', parts: [p] };
+    expect(mimeToText(p)).toBe('');
+  });
 });

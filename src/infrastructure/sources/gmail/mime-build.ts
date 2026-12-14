@@ -5,7 +5,7 @@ export type { OutgoingMail };
 
 const CRLF = '\r\n';
 /** Message-ID no formato `<...>` sem espaço, controle nem colchetes extras. */
-const MESSAGE_ID = /^<[^\s<>\u0000-\u001f\u007f]{1,255}>$/;
+const MESSAGE_ID = /^<[\x21-\x3b\x3d\x3f-\x7e]{1,255}>$/;
 const MAX_REFERENCES = 20;
 const FOLD_AT = 76;
 /** 39 bytes -> 52 chars base64 -> palavra de 64 colunas; com "Subject: " dá 73 (<= 75). */
@@ -13,7 +13,7 @@ const WORD_BYTES = 39;
 
 function encodeSubject(subject: string): string {
   // ASCII imprimível: texto puro (o assunto já foi validado sem CR/LF/controle)
-  if (/^[ -~]*$/.test(subject)) return subject;
+  if (/^[ -~]*$/.test(subject) && !subject.includes('=?')) return subject;
   const words: string[] = [];
   let chunk = '';
   let bytes = 0;

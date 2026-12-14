@@ -11,6 +11,9 @@ export interface GmailPayload {
 export const MAX_BODY_CHARS = 20_000;
 export const TRUNCATED_MARK = '…[truncado]';
 
+const MAX_DEPTH = 20;
+const MAX_HTML_CHARS = 200_000;
+
 const BLOCKS = 'p,div,li,tr,h1,h2,h3,h4,h5,h6,blockquote,pre,table,ul,ol,section,article,header,footer';
 
 function decode(data: string | undefined): string {
@@ -18,7 +21,7 @@ function decode(data: string | undefined): string {
 }
 
 function htmlToText(html: string): string {
-  const $ = cheerio.load(html);
+  const $ = cheerio.load(html.slice(0, MAX_HTML_CHARS));
   $('script,style,head,noscript,template').remove();
   $('br').replaceWith('\n');
   $(BLOCKS).each((_, el) => {
@@ -33,9 +36,10 @@ function htmlToText(html: string): string {
 }
 
 /** Textos (já decodificados) das partes `mime` do corpo, descendo em qualquer multipart; anexos ficam de fora. */
-function collect(p: GmailPayload, mime: string, out: string[]): void {
+function collect(p: GmailPayload, mime: string, out: string[], depth = 0): void {
+  if (depth > MAX_DEPTH) return;
   if (p.parts?.length) {
-    for (const child of p.parts) collect(child, mime, out);
+    for (const child of p.parts) collect(child, mime, out, depth + 1);
     return;
   }
   if (p.filename) return;
@@ -59,7 +63,8 @@ export function mimeToText(payload: GmailPayload): string {
 }
 
 /** Anexos (partes com nome de arquivo), em qualquer nível. */
-export function attachmentsOf(p: GmailPayload, out: { name: string; mimeType?: string; sizeBytes?: number }[] = []) {
+export function attachmentsOf(p: GmailPayload, out: { name: string; mimeType?: string; sizeBytes?: number }[] = [], depth = 0) {
+  if (depth > MAX_DEPTH) return out;
   if (p.filename) {
     out.push({
       name: p.filename.replace(/[\r\n]/g, ' '),
@@ -67,6 +72,6 @@ export function attachmentsOf(p: GmailPayload, out: { name: string; mimeType?: s
       ...(typeof p.body?.size === 'number' ? { sizeBytes: p.body.size } : {}),
     });
   }
-  for (const c of p.parts ?? []) attachmentsOf(c, out);
+  for (const c of p.parts ?? []) attachmentsOf(c, out, depth + 1);
   return out;
 }

@@ -14,7 +14,7 @@ export class MailValidationError extends Error {
 
 // Conservador: local@dominio.tld, só ASCII, sem aspas, espaço, <>, vírgula, ponto e vírgula.
 const ADDRESS =
-  /^[a-z0-9_](?:[a-z0-9._%+-]{0,62}[a-z0-9_])?@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
+  /^[a-z0-9_](?:[a-z0-9._+-]{0,62}[a-z0-9_])?@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
 const THREAD_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const CONTROL = /[\u0000-\u001f\u007f\u0085\u2028\u2029]/;
 
