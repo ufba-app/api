@@ -106,13 +106,16 @@ export const mcpProviders: Provider[] = [
       accounts: SourceAccountRepository,
       cipher: SecretCipher,
       saude: SourceHealthRecorder,
+      link: GmailLinkPort,
     ): GmailService | undefined => {
+      // Mesma fonte da verdade da conexão: GMAIL_ENABLED=true e credenciais do app interno.
+      if (!link.enabled()) return undefined;
       const clientId = process.env.GOOGLE_CLIENT_ID;
       const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
       if (!clientId || !clientSecret) return undefined;
       return new GmailService(new GmailClient(new GoogleAuth({ clientId, clientSecret })), consulta, accounts, cipher, saude);
     },
-    inject: [ConsultaService, SourceAccountRepository, SecretCipher, SourceHealthRecorder],
+    inject: [ConsultaService, SourceAccountRepository, SecretCipher, SourceHealthRecorder, GMAIL_LINK],
   },
 
   // Clientes OAuth: registro dinâmico (banco) e documento de metadados (client_id = URL https), com a lista de

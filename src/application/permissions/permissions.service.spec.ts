@@ -28,6 +28,31 @@ describe('PermissionsService (permissões por app)', () => {
     expect(item).toMatchObject({ available: false, unavailableReason: 'source_not_connected', risk: 'high' });
   });
 
+  it('grantedKeys omite gmail.read quando a pessoa não tem acesso ao gmail (flag desligada), mesmo com a concessão guardada', async () => {
+    const repo = new InMemoryPermissions();
+    const state = { gmail: true };
+    const service = new PermissionsService(repo, {
+      hasSource: async () => false,
+      hasAccess: async (_u, s) => (s === 'gmail' ? state.gmail : true),
+    });
+    await service.grant(U, APP_A, ['gmail.read', 'moodle.forum_write']);
+    expect([...(await service.grantedKeys(U, APP_A))].sort()).toEqual(['gmail.read', 'moodle.forum_write']);
+    state.gmail = false;
+    expect([...(await service.grantedKeys(U, APP_A))]).toEqual(['moodle.forum_write']);
+  });
+
+  it('grantedKeys segue igual para siasb/moodle com acesso ou conexão', async () => {
+    const { service } = make();
+    await service.grant(U, APP_A, ['siasb.schedule_write', 'moodle.assignment_write']);
+    expect([...(await service.grantedKeys(U, APP_A))].sort()).toEqual(['moodle.assignment_write', 'siasb.schedule_write']);
+    const conectado = new PermissionsService(
+      Object.assign(new InMemoryPermissions(), {}),
+      { hasSource: async () => true, hasAccess: async () => false },
+    );
+    await conectado.grant(U, APP_A, ['siasb.schedule_write']);
+    expect([...(await conectado.grantedKeys(U, APP_A))]).toEqual(['siasb.schedule_write']);
+  });
+
   it('gmail.read não é oferecida com a flag desligada (sem acesso à fonte gmail)', async () => {
     const repo = new InMemoryPermissions();
     const service = new PermissionsService(repo, { hasSource: async () => false, hasAccess: async (_u, s) => s !== 'gmail' });

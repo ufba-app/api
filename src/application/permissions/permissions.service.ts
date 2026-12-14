@@ -167,7 +167,13 @@ export class PermissionsService {
   /** As chaves concedidas ao APP que chama (o MCP só registra ferramentas de escrita cuja chave está aqui). Sem app: nenhuma. */
   async grantedKeys(userId: string, clientId?: string): Promise<ReadonlySet<string>> {
     if (!clientId) return new Set();
-    return new Set((await this.repo.keysOf(userId, clientId)).filter(isKey));
+    const keys = (await this.repo.keysOf(userId, clientId)).filter(isKey);
+    // Só vale a chave cuja fonte a pessoa ainda acessa (ex.: gmail some com a flag desligada, mesmo com a concessão guardada).
+    const ok = new Map<string, boolean>();
+    for (const s of new Set(keys.map((k) => PERMISSION_CATALOG[k].source))) {
+      ok.set(s, (await this.connections.hasSource(userId, s)) || (await this.connections.hasAccess(userId, s)));
+    }
+    return new Set(keys.filter((k) => ok.get(PERMISSION_CATALOG[k].source)));
   }
 
   /** A fonte foi desconectada: as permissões dela somem de todos os apps (não ficam ligadas para uma conexão futura). */

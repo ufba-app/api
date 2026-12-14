@@ -3,6 +3,8 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { FonteNaoConectadaError } from '../../application/live/consulta.service';
 import { buildMcpServer } from './mcp-tools';
 import type { McpPrincipal, McpUseCases } from './mcp-ports';
+import { InMemoryPermissions } from '../../../test/support/permission-fake';
+import { PermissionsService } from '../../application/permissions/permissions.service';
 import { McpUseCasesImpl } from './mcp-use-cases';
 
 async function servidor(p: McpPrincipal, uc: Partial<McpUseCases>) {
@@ -23,6 +25,19 @@ describe('ferramentas buscar_emails e ver_email (gmail.read)', () => {
       expect(nomes).not.toContain('buscar_emails');
       expect(nomes).not.toContain('ver_email');
     }
+  });
+
+  it('com a concessão guardada mas gmail sem acesso as ferramentas não aparecem em tools/list', async () => {
+    const acesso = { gmail: true };
+    const perms = new PermissionsService(new InMemoryPermissions(), { hasSource: async () => false, hasAccess: async (_u, s) => s !== 'gmail' || acesso.gmail });
+    await perms.grant('u1', 'app-a', ['gmail.read']);
+    const principal = async () => ({ userId: 'u1', permissions: await perms.grantedKeys('u1', 'app-a') });
+    const com = (await (await servidor(await principal(), {})).listTools()).tools.map((t) => t.name);
+    expect(com).toContain('buscar_emails');
+    acesso.gmail = false;
+    const sem = (await (await servidor(await principal(), {})).listTools()).tools.map((t) => t.name);
+    expect(sem).not.toContain('buscar_emails');
+    expect(sem).not.toContain('ver_email');
   });
 
   it('com a permissão aparecem, somente leitura, com aviso de conteúdo de terceiros', async () => {
