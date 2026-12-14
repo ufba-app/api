@@ -13,7 +13,7 @@ import { GmailService } from './gmail.service';
 const quem = { userId: 'u1' };
 const conta = { id: 'acc1', accountKey: 'aluno@ufba.br', secret: { c: 'x' } } as unknown as SourceAccountRecord;
 
-function setup(opts: { semConta?: boolean; erro?: Error; thread?: MailThread; sendErro?: Error; replyErro?: Error; auditErro?: boolean } = {}) {
+function setup(opts: { semConta?: boolean; erro?: Error; thread?: MailThread; sendErro?: Error; replyErro?: Error; auditErro?: boolean; threadSubject?: string } = {}) {
   const tokens: string[] = [];
   const gateway = {
     search: jest.fn(async (t: Secret) => {
@@ -28,7 +28,7 @@ function setup(opts: { semConta?: boolean; erro?: Error; thread?: MailThread; se
     }),
     replyContext: jest.fn(async () => {
       if (opts.replyErro) throw opts.replyErro;
-      return { messageId: '<m1@x>', references: '<m0@x>' };
+      return { messageId: '<m1@x>', references: '<m0@x>', subject: opts.threadSubject ?? '' };
     }),
     send: jest.fn(async () => {
       if (opts.sendErro) throw opts.sendErro;
@@ -213,14 +213,14 @@ describe('GmailService envio', () => {
     expect(audit.record).not.toHaveBeenCalled();
   });
 
-  it('thread sumiu entre o resumo e o envio: nada é enviado e a tentativa é auditada como error', async () => {
+  it('thread sumiu entre o resumo e o envio: nada é enviado, o resumo não é gasto', async () => {
     const ok = setup();
     const m = mail({ replyTo: { threadId: 'tid1' } });
     const { resumoId } = await ok.service.prepararEnvio(quemApp, m);
     (ok.gateway.replyContext as jest.Mock).mockRejectedValueOnce(new SourceError('UNSUPPORTED_SCOPE', 'Conversa não encontrada no Gmail'));
     await expect(ok.service.enviar(quemApp, m, resumoId)).rejects.toThrow('Conversa não encontrada');
     expect(ok.gateway.send).not.toHaveBeenCalled();
-    expect((ok.audit.record as jest.Mock).mock.calls[0][0].result).toBe('error');
+    await expect(ok.service.enviar(quemApp, m, resumoId)).resolves.toBeDefined();
   });
 
   it('resposta envia na mesma conversa com In-Reply-To/References', async () => {
@@ -239,5 +239,63 @@ describe('GmailService envio', () => {
     const { resumoId } = await service.prepararEnvio(quem, mail());
     await service.enviar(quem, mail(), resumoId);
     expect((audit.record as jest.Mock).mock.calls[0][0].clientId).toBe('api-key');
+  });
+
+  describe('assunto da resposta', () => {
+    const sent = (gateway: GmailGateway) => JSON.parse(Buffer.from((gateway.send as jest.Mock).mock.calls[0][1], 'base64url').toString('utf8'));
+    const reply = (over: Partial<OutgoingMail> = {}) => mail({ subject: 'Assunto qualquer', replyTo: { threadId: 'tid1' }, ...over });
+
+    it('resposta usa o assunto real da conversa mesmo quando o assunto informado é diferente', async () => {
+      const { service, gateway } = setup({ threadSubject: 'Prova final de Cálculo' });
+      const { resumoId } = await service.prepararEnvio(quemApp, reply());
+      await service.enviar(quemApp, reply(), resumoId);
+      expect(sent(gateway).m.subject).toBe('Re: Prova final de Cálculo');
+    });
+
+    it('o resumo mostra exatamente o assunto que será enviado', async () => {
+      const { service, gateway } = setup({ threadSubject: 'Prova final' });
+      const r = await service.prepararEnvio(quemApp, reply());
+      expect(r.assunto).toBe('Re: Prova final');
+      await service.enviar(quemApp, reply(), r.resumoId);
+      expect(sent(gateway).m.subject).toBe(r.assunto);
+    });
+
+    it.each(['Re: Prova', 'RE: Prova', 're: Prova', 'Re: RE: re:Prova', '  re :  Prova'])('não duplica Re: (%j)', async (threadSubject) => {
+      const { service } = setup({ threadSubject });
+      expect((await service.prepararEnvio(quemApp, reply())).assunto).toBe('Re: Prova');
+    });
+
+    it.each(['Prova\r\nBcc: v@x.com', 'Prova\u2028Bcc', 'Prova\u0085x', 'Prova\u0000'])('assunto da conversa com quebra/controle %j é recusado', async (threadSubject) => {
+      const { service, gateway } = setup({ threadSubject });
+      await expect(service.prepararEnvio(quemApp, reply())).rejects.toThrow(/Assunto inválido/);
+      expect(gateway.send).not.toHaveBeenCalled();
+    });
+
+    it('se o assunto da conversa mudar entre resumo e confirmação, a confirmação falha', async () => {
+      const { service, gateway } = setup({ threadSubject: 'Prova' });
+      const { resumoId } = await service.prepararEnvio(quemApp, reply());
+      (gateway.replyContext as jest.Mock).mockResolvedValueOnce({ messageId: '<m1@x>', references: '', subject: 'Outro assunto' });
+      await expect(service.enviar(quemApp, reply(), resumoId)).rejects.toBeInstanceOf(ResumoInvalidoError);
+      expect(gateway.send).not.toHaveBeenCalled();
+    });
+
+    it('sem assunto na conversa cai para o assunto informado (com Re: normalizado)', async () => {
+      const { service } = setup({ threadSubject: '' });
+      expect((await service.prepararEnvio(quemApp, reply({ subject: 'Minha dúvida' }))).assunto).toBe('Re: Minha dúvida');
+      expect((await service.prepararEnvio(quemApp, reply({ subject: 're: Minha dúvida' }))).assunto).toBe('Re: Minha dúvida');
+    });
+
+    it('assunto da conversa muito longo é truncado em vez de falhar (máx. 255)', async () => {
+      const { service } = setup({ threadSubject: 'á'.repeat(400) });
+      const a = (await service.prepararEnvio(quemApp, reply())).assunto;
+      expect(a.length).toBe(255);
+      expect(a.startsWith('Re: á')).toBe(true);
+    });
+
+    it('sem resposta o assunto informado não muda (nem ganha Re:)', async () => {
+      const { service } = setup();
+      expect((await service.prepararEnvio(quemApp, mail({ subject: 'Re: x' }))).assunto).toBe('Re: x');
+      expect((await service.prepararEnvio(quemApp, mail({ subject: 'Oi' }))).assunto).toBe('Oi');
+    });
   });
 });

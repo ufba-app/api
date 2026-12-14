@@ -16,7 +16,7 @@ export class MailValidationError extends Error {
 const ADDRESS =
   /^[a-z0-9_](?:[a-z0-9._%+-]{0,62}[a-z0-9_])?@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
 const THREAD_ID = /^[A-Za-z0-9_-]{1,64}$/;
-const CONTROL = /[\u0000-\u001f\u007f]/;
+const CONTROL = /[\u0000-\u001f\u007f\u0085\u2028\u2029]/;
 
 /** Normaliza (minúsculas) e valida um endereço simples. Não faz trim: espaço ou CR/LF nas pontas é recusado. */
 export function normalizeAddress(raw: unknown): string {
@@ -32,6 +32,39 @@ export function normalizeAddress(raw: unknown): string {
 export function isExternal(address: string): boolean {
   const domain = address.slice(address.lastIndexOf('@') + 1).toLowerCase();
   return !(domain === 'ufba.br' || domain.endsWith('.ufba.br'));
+}
+
+/** Assunto: sem caractere de controle nem separador de linha (nem nas pontas), 1 a 255 caracteres após o trim. */
+export function validateSubject(raw: unknown): string {
+  if (typeof raw !== 'string' || CONTROL.test(raw)) {
+    throw new MailValidationError('Assunto inválido: não pode ter quebra de linha nem caracteres de controle');
+  }
+  const subject = raw.trim();
+  if (subject.length < 1 || subject.length > MAX_SUBJECT) throw new MailValidationError(`O assunto deve ter de 1 a ${MAX_SUBJECT} caracteres`);
+  return subject;
+}
+
+const LEADING_RE = /^(?:\s*re\s*:)+\s*/i;
+
+/**
+ * Assunto FINAL do e-mail (o que a pessoa aprova, o que entra no hash e o que sai). Sem resposta: o informado.
+ * Resposta: `Re: ` + assunto REAL da conversa (para o Gmail manter o encadeamento), sem `Re:` repetido; sem assunto
+ * utilizável na conversa, cai para o informado com a mesma normalização. O assunto da conversa vem de terceiros:
+ * passa pela mesma validação (CR/LF, U+2028/2029/0085 e controles são recusados). Se passar de 255, a parte vinda da
+ * conversa é truncada (por caractere, sem cortar par substituto) em vez de falhar.
+ */
+export function finalSubject(callerSubject: string, reply?: { subject?: string } | null): string {
+  const caller = validateSubject(callerSubject);
+  if (!reply) return caller;
+  let fromThread = '';
+  if (typeof reply.subject === 'string') {
+    if (CONTROL.test(reply.subject)) throw new MailValidationError('Assunto inválido: não pode ter quebra de linha nem caracteres de controle');
+    fromThread = reply.subject.trim();
+  }
+  const base = (fromThread.replace(LEADING_RE, '').trim() || caller.replace(LEADING_RE, '').trim());
+  if (!base) return caller; // assunto só com "Re:": nada a derivar
+  const cut = Array.from(base).slice(0, MAX_SUBJECT - 4).join('').trim();
+  return validateSubject(`Re: ${cut}`);
 }
 
 /**
@@ -58,11 +91,7 @@ export function normalizeMail(m: OutgoingMail): OutgoingMail {
   if (to.length === 0) throw new MailValidationError('Informe ao menos um destinatário em "para"');
   if (to.length + cc.length > MAX_RECIPIENTS) throw new MailValidationError(`No máximo ${MAX_RECIPIENTS} destinatários (para + cc)`);
 
-  if (typeof m.subject !== 'string' || CONTROL.test(m.subject)) {
-    throw new MailValidationError('Assunto inválido: não pode ter quebra de linha nem caracteres de controle');
-  }
-  const subject = m.subject.trim();
-  if (subject.length < 1 || subject.length > MAX_SUBJECT) throw new MailValidationError(`O assunto deve ter de 1 a ${MAX_SUBJECT} caracteres`);
+  const subject = validateSubject(m.subject);
 
   if (typeof m.text !== 'string') throw new MailValidationError('Mensagem inválida');
   const text = m.text.replace(/\r\n|\r/g, '\n').trim();

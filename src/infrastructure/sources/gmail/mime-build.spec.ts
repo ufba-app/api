@@ -94,15 +94,13 @@ describe('buildRawMessage', () => {
     expect(msg).not.toMatch(/SEGREDO|Bcc|v@x/);
   });
 
-  it('reply traz In-Reply-To e References e assunto "Re: …" sem duplicar o Re:', () => {
+  it('reply traz In-Reply-To e References; o assunto já final sai como veio (sem Re: extra)', () => {
     const reply = { messageId: '<m3@mail.gmail.com>', references: '<m1@x> <m2@x>' };
-    const a = parse(buildRawMessage(FROM, base({ subject: 'Prova' }), reply));
+    const a = parse(buildRawMessage(FROM, base({ subject: 'Re: Prova' }), reply));
     expect(a.head).toContain('Subject: Re: Prova\r\n');
+    expect(a.head).not.toContain('Re: Re:');
     expect(a.head).toContain('In-Reply-To: <m3@mail.gmail.com>\r\n');
     expect(a.head).toContain('References: <m1@x> <m2@x> <m3@mail.gmail.com>\r\n');
-    for (const s of ['Re: Prova', 're: Prova', 'RE:Prova']) {
-      expect(parse(buildRawMessage(FROM, base({ subject: s }), reply)).head).toContain('Subject: Re: Prova\r\n');
-    }
   });
 
   it('reply sem References anteriores usa só o Message-ID; sem reply não há cabeçalhos de resposta nem Re: forçado', () => {

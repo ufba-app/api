@@ -63,7 +63,8 @@ export function buildRawMessage(from: string, m: OutgoingMail, reply?: { message
   const mail = normalizeMail(m);
 
   let replyHeaders: string[] = [];
-  let subject = mail.subject;
+  // O assunto já vem FINAL (o serviço deriva "Re: <assunto da conversa>" e o resumo/hash cobrem exatamente ele).
+  const subject = mail.subject;
   if (reply) {
     if (typeof reply.messageId !== 'string' || !MESSAGE_ID.test(reply.messageId)) {
       throw new MailValidationError('A conversa respondida não tem um Message-ID válido');
@@ -74,7 +75,6 @@ export function buildRawMessage(from: string, m: OutgoingMail, reply?: { message
       .filter((r) => r !== reply.messageId);
     const all = [...refs.slice(-(MAX_REFERENCES - 1)), reply.messageId];
     replyHeaders = [`In-Reply-To: ${reply.messageId}`, foldList('References', all, ' ')];
-    subject = /^re:/i.test(subject) ? 'Re: ' + subject.replace(/^re:\s*/i, '') : `Re: ${subject}`;
   }
 
   const headers = [
