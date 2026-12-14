@@ -85,7 +85,7 @@ describe('PermissionsService (permissões por app)', () => {
     it('com a fonte conectada: tudo oferecido e disponível', async () => {
       const { service } = make();
       const items = await service.offered(U);
-      expect(items.map((i) => i.key)).toEqual(['siasb.schedule_write', 'siasb.procedures_write', 'moodle.forum_write', 'moodle.assignment_write', 'gmail.read']);
+      expect(items.map((i) => i.key)).toEqual(['siasb.schedule_write', 'siasb.procedures_write', 'moodle.forum_write', 'moodle.assignment_write', 'gmail.read', 'gmail.send']);
       expect(items.every((i) => i.available && i.unavailableReason === null)).toBe(true);
     });
 
@@ -114,7 +114,7 @@ describe('PermissionsService (permissões por app)', () => {
     it('com acesso mas sem conexão: oferecido, porém indisponível (source_not_connected)', async () => {
       const { service } = make({ connected: false, access: true });
       const items = await service.offered(U);
-      expect(items).toHaveLength(5);
+      expect(items).toHaveLength(6);
       expect(items.every((i) => !i.available && i.unavailableReason === 'source_not_connected')).toBe(true);
     });
 

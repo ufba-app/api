@@ -9,6 +9,7 @@ import type { Provider } from '../../application/ports/source-gateway';
 import type {
   BaixarAnexoInput,
   BuscarEmailsInput,
+  EnviarEmailInput,
   VerEmailInput,
   EnvioTarefaInput,
   Fonte,
@@ -79,6 +80,11 @@ const INSTRUCAO_CONFIRMAR =
   'Nada foi gravado ainda. Mostre este resumo à pessoa (tarefa, arquivos, texto e `efeito`) e pergunte se confirma. ' +
   'Só depois de um "sim" claro dela, repita a mesma ferramenta com este `confirmacaoId` (vale uma vez, até `expiraEm`).';
 
+const INSTRUCAO_RESUMO_EMAIL =
+  'NADA foi enviado ainda. Mostre à pessoa o e-mail INTEIRO: remetente (`de`), todos os destinatários (`para` e `cc`), o assunto e o texto completo. ' +
+  'Destaque os `externos` (destinatários fora de @ufba.br). Só depois do "sim" explícito dela, chame esta ferramenta de novo com ' +
+  '`confirmado: true` e o MESMO `resumoId` (o resumo vale uma vez e por 10 minutos). Para mudar qualquer coisa, peça um novo resumo, sem `confirmado`.';
+
 /** Adapta o `ConsultaService` (leitura ao vivo) e o `EntregaService` às ferramentas MCP. Sem regra de negócio. */
 @Injectable()
 export class McpUseCasesImpl implements McpUseCases {
@@ -118,6 +124,35 @@ export class McpUseCasesImpl implements McpUseCases {
         corpo: m.body,
         anexos: m.attachments.map((a) => ({ nome: a.name, mimeType: a.mimeType, tamanhoBytes: a.sizeBytes })),
       })),
+    };
+  }
+
+  async enviarEmail(p: McpPrincipal, i: EnviarEmailInput) {
+    const gmail = this.gmailService();
+    const mail = {
+      to: i.para,
+      cc: i.cc ?? [],
+      subject: i.assunto,
+      text: i.mensagem,
+      ...(i.responderA ? { replyTo: { threadId: i.responderA } } : {}),
+    };
+    if (i.confirmado === true) {
+      if (!i.resumoId) throw new Error('Para enviar, peça primeiro o resumo (chame sem `confirmado`), mostre-o à pessoa e repita com o `resumoId` recebido. Nada foi enviado.');
+      const r = await gmail.enviar(quem(p), mail, i.resumoId);
+      return { status: 'feito' as const, messageId: r.messageId, threadId: r.threadId };
+    }
+    const r = await gmail.prepararEnvio(quem(p), mail);
+    return {
+      status: 'resumo' as const,
+      de: r.de,
+      para: r.para,
+      cc: r.cc,
+      assunto: r.assunto,
+      mensagem: r.mensagem,
+      externos: r.externos,
+      ehResposta: r.resposta,
+      resumoId: r.resumoId,
+      instrucao: INSTRUCAO_RESUMO_EMAIL,
     };
   }
 

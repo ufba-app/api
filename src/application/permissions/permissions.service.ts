@@ -69,6 +69,13 @@ export const PERMISSION_CATALOG: Record<PermissionKey, PermissionDef> = {
       'Permite que o app leia e busque e-mails na sua caixa @ufba.br. O conteúdo continua na sua caixa de entrada e não é copiado para o serviço. Atenção: e-mails podem conter dados sensíveis, e o app passa a ter acesso a eles enquanto a permissão estiver ligada.',
     risk: 'high',
   },
+  'gmail.send': {
+    source: 'gmail',
+    title: 'Enviar e-mails pelo app',
+    description:
+      'Permite que o app envie e-mails a partir do seu endereço @ufba.br, para qualquer destinatário. Os destinatários são pessoas reais e um e-mail enviado não pode ser desfeito pelo app. Cada envio pede a sua confirmação antes de ser feito. Isso NÃO inclui ler a sua caixa de entrada: a leitura é outra permissão.',
+    risk: 'high',
+  },
 };
 
 /** O que a pessoa tem em cada fonte: conexão (em qualquer estado, inclusive reconectar) e acesso (a fonte é oferecida a ela). */

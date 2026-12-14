@@ -174,6 +174,18 @@ export interface VerEmailInput {
   threadId: string;
 }
 
+/** Envio de e-mail em duas etapas: sem `confirmado` devolve o resumo; com `confirmado: true` e o `resumoId`, envia. */
+export interface EnviarEmailInput {
+  para: string[];
+  assunto: string;
+  mensagem: string;
+  cc?: string[];
+  /** `threadId` da conversa a responder (o assunto final é derivado dela). */
+  responderA?: string;
+  confirmado?: boolean;
+  resumoId?: string;
+}
+
 export interface McpUseCases {
   /** Contas conectadas por fonte. Não chama fonte nenhuma. */
   listarContas(p: McpPrincipal): Promise<unknown>;
@@ -195,6 +207,8 @@ export interface McpUseCases {
   buscarEmails(p: McpPrincipal, input: BuscarEmailsInput): Promise<unknown>;
   /** Lê uma conversa do Gmail ao vivo (só com a permissão `gmail.read`). Conteúdo de terceiros. */
   verEmail(p: McpPrincipal, input: VerEmailInput): Promise<unknown>;
+  /** Envia e-mail pelo Gmail da pessoa, em duas etapas (só com a permissão `gmail.send`). */
+  enviarEmail(p: McpPrincipal, input: EnviarEmailInput): Promise<unknown>;
   /** Publica no fórum do Moodle (escrita; só existe no MCP com a permissão `moodle.forum_write`). */
   postarForum(p: McpPrincipal, input: PostarForumInput): Promise<unknown>;
   /** O que a tarefa pede e, se aceita arquivo, o link de upload de uso único. Não grava (permissão `moodle.assignment_write`). */

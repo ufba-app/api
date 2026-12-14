@@ -757,7 +757,8 @@
                     "siasb.procedures_write",
                     "moodle.forum_write",
                     "moodle.assignment_write",
-                    "gmail.read"
+                    "gmail.read",
+                    "gmail.send"
                   ]
                 },
                 "source": {
@@ -916,7 +917,8 @@
                     "siasb.procedures_write",
                     "moodle.forum_write",
                     "moodle.assignment_write",
-                    "gmail.read"
+                    "gmail.read",
+                    "gmail.send"
                   ]
                 },
                 "source": {
@@ -5282,7 +5284,8 @@
                               "siasb.procedures_write",
                               "moodle.forum_write",
                               "moodle.assignment_write",
-                              "gmail.read"
+                              "gmail.read",
+                              "gmail.send"
                             ]
                           },
                           "source": {
@@ -5409,10 +5412,11 @@
                         "siasb.procedures_write",
                         "moodle.forum_write",
                         "moodle.assignment_write",
-                        "gmail.read"
+                        "gmail.read",
+                        "gmail.send"
                       ]
                     },
-                    "maxItems": 5
+                    "maxItems": 6
                   }
                 }
               }
@@ -5592,7 +5596,8 @@
                                     "siasb.procedures_write",
                                     "moodle.forum_write",
                                     "moodle.assignment_write",
-                                    "gmail.read"
+                                    "gmail.read",
+                                    "gmail.send"
                                   ]
                                 },
                                 "source": {
@@ -5737,7 +5742,8 @@
                 "siasb.procedures_write",
                 "moodle.forum_write",
                 "moodle.assignment_write",
-                "gmail.read"
+                "gmail.read",
+                "gmail.send"
               ]
             },
             "required": true,
@@ -8271,7 +8277,8 @@
                               "siasb.procedures_write",
                               "moodle.forum_write",
                               "moodle.assignment_write",
-                              "gmail.read"
+                              "gmail.read",
+                              "gmail.send"
                             ]
                           },
                           "source": {
@@ -8360,7 +8367,8 @@
                 "siasb.procedures_write",
                 "moodle.forum_write",
                 "moodle.assignment_write",
-                "gmail.read"
+                "gmail.read",
+                "gmail.send"
               ]
             },
             "required": true,

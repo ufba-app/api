@@ -29,6 +29,9 @@ export class StubMcpUseCases implements McpUseCases {
   async verEmail() {
     return { threadId: 'x', conteudoNaoConfiavel: true, mensagens: [] };
   }
+  async enviarEmail() {
+    return { status: 'feito', messageId: 'x', threadId: 'x' };
+  }
   async postarForum() {
     return { postado: true };
   }
