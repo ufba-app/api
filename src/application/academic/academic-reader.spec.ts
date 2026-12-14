@@ -3,7 +3,7 @@ import { InMemoryCatalog, FakeCatalogSource } from '../../../test/support/catalo
 import { buildProgress } from '../../domain/academic/progress';
 import type { ImportState } from '../ports/academic';
 import type { CatalogProgram } from '../ports/catalog';
-import { toProgressInput } from './academic-imports';
+import { DRAFT_TTL_MS, STALE_RUNNING_MS, toProgressInput } from './academic-imports';
 import { AcademicNotReadyError, AcademicReader, ComponentNotFoundError } from './academic-reader';
 import { CatalogService } from './catalog.service';
 import { programLabelFor } from './program-label';
@@ -37,7 +37,8 @@ const importState = (status: ImportState['status'], extra: Partial<ImportState> 
 function montar() {
   const repo = new InMemoryAcademic();
   const catalog = new CatalogService(new InMemoryCatalog(), new FakeCatalogSource());
-  const reader = new AcademicReader(repo, catalog);
+  // O relógio do teste fica 1 minuto depois da importação: um RUNNING recém-iniciado não está vencido.
+  const reader = new AcademicReader(repo, catalog, () => new Date(IMPORTED_AT.getTime() + 60_000));
   const gravar = async (c: TranscriptContract = contract()) => {
     await repo.replaceTranscript(U, c);
     await repo.saveProfile(U, { registration: '202310001', program: 'ENGENHARIA DA COMPUTAÇÃO/EPOLI - Salvador', entryTerm: '2023.1' });
@@ -85,6 +86,18 @@ describe('AcademicReader.profile', () => {
     expect(e).toBeInstanceOf(AcademicNotReadyError);
     expect(e.reason).toBe(reason);
     expect(e.message.toLowerCase()).toContain(trecho.toLowerCase());
+  });
+
+  it('RUNNING parado há mais de STALE_RUNNING_MS (o processo morreu) não promete "tente em alguns minutos": NEVER_IMPORTED', async () => {
+    const m = montar();
+    await m.repo.saveImport(importState('RUNNING', { startedAt: new Date(IMPORTED_AT.getTime() - STALE_RUNNING_MS) }));
+    await expect(m.reader.profile(U)).rejects.toMatchObject({ reason: 'NEVER_IMPORTED' });
+  });
+
+  it('rascunho esperando confirmação há mais de DRAFT_TTL_MS já venceu: NEVER_IMPORTED', async () => {
+    const m = montar();
+    await m.repo.saveImport(importState('NEEDS_CONFIRMATION', { finishedAt: new Date(IMPORTED_AT.getTime() - DRAFT_TTL_MS) }));
+    await expect(m.reader.profile(U)).rejects.toMatchObject({ reason: 'NEVER_IMPORTED' });
   });
 
   it('com histórico gravado, um Atualizar em andamento não derruba a leitura', async () => {

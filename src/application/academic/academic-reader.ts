@@ -2,7 +2,7 @@ import { buildProgress, type ComponentProgress, type Progress } from '../../doma
 import type { ProgramLabel } from '../../domain/academic/program-label';
 import { AcademicRepository } from '../ports/academic';
 import type { CatalogComponent, CatalogCurriculum } from '../ports/catalog';
-import { toProgressInput } from './academic-imports';
+import { DRAFT_TTL_MS, STALE_RUNNING_MS, toProgressInput } from './academic-imports';
 import { CatalogService } from './catalog.service';
 import type { CurriculumView } from './curriculum-graph-cache';
 import { programLabelFor } from './program-label';
@@ -87,6 +87,7 @@ export class AcademicReader {
   constructor(
     private readonly repo: AcademicRepository,
     private readonly catalog: CatalogService,
+    private readonly now: () => Date = () => new Date(),
   ) {}
 
   async profile(userId: string): Promise<ProfileView> {
@@ -174,8 +175,13 @@ export class AcademicReader {
     const transcript = await this.repo.findTranscript(userId);
     const imp = await this.repo.getImport(userId);
     if (!transcript) {
-      if (imp?.status === 'RUNNING') throw new AcademicNotReadyError('IMPORT_RUNNING');
-      if (imp?.status === 'NEEDS_CONFIRMATION') throw new AcademicNotReadyError('NEEDS_CONFIRMATION');
+      // Mesmos prazos de `AcademicImports.freshImport`, só que sem gravar: importação "rodando" parada (o processo morreu) e
+      // rascunho vencido já não valem; senão o agente repetiria "aguarde" ou "confirme" para algo que o painel nem mostra mais.
+      const age = (since: Date) => this.now().getTime() - since.getTime();
+      if (imp?.status === 'RUNNING' && age(imp.startedAt) <= STALE_RUNNING_MS) throw new AcademicNotReadyError('IMPORT_RUNNING');
+      if (imp?.status === 'NEEDS_CONFIRMATION' && imp.finishedAt && age(imp.finishedAt) <= DRAFT_TTL_MS) {
+        throw new AcademicNotReadyError('NEEDS_CONFIRMATION');
+      }
       throw new AcademicNotReadyError('NEVER_IMPORTED');
     }
     return { transcript, importedAt: imp?.importedAt ?? null };
