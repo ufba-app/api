@@ -1,7 +1,10 @@
-import { InMemoryAcademic, perfectTranscript } from '../../../test/support/academic-fake';
+import { InMemoryAcademic, curriculumOf, perfectTranscript } from '../../../test/support/academic-fake';
 import { InMemoryCatalog, FakeCatalogSource } from '../../../test/support/catalog-fake';
+import { buildProgress } from '../../domain/academic/progress';
 import type { ImportState } from '../ports/academic';
-import { AcademicNotReadyError, AcademicReader } from './academic-reader';
+import type { CatalogProgram } from '../ports/catalog';
+import { toProgressInput } from './academic-imports';
+import { AcademicNotReadyError, AcademicReader, ComponentNotFoundError } from './academic-reader';
 import { CatalogService } from './catalog.service';
 import { programLabelFor } from './program-label';
 import type { TranscriptContract } from './transcript/contract';
@@ -154,5 +157,108 @@ describe('AcademicReader.history', () => {
   it('sem histórico: o mesmo erro do perfil', async () => {
     const { reader } = montar();
     await expect(reader.history(U)).rejects.toBeInstanceOf(AcademicNotReadyError);
+  });
+});
+
+const PROGRAM: CatalogProgram = { sigaaId: '10', name: 'ENGENHARIA DA COMPUTAÇÃO', campus: 'SALVADOR', level: 'G' };
+
+/** Histórico gravado + grade do curso guardada (o segundo obrigatório exige o primeiro como pré-requisito). */
+async function montarComGrade() {
+  const m = montar();
+  const catalogRepo = new InMemoryCatalog();
+  const source = new FakeCatalogSource();
+  source.programs = [PROGRAM];
+  const comps = curriculumOf(perfectTranscript());
+  comps[1] = { ...comps[1], prerequisiteExpr: comps[0].code };
+  source.components = comps;
+  const catalog = new CatalogService(catalogRepo, source);
+  await catalog.ensureCurriculum(PROGRAM.sigaaId);
+  const reader = new AcademicReader(m.repo, catalog);
+  await m.repo.replaceTranscript(U, contract());
+  await m.repo.saveImport(importState('READY', { programId: PROGRAM.sigaaId, importedAt: IMPORTED_AT }));
+  return { ...m, reader, catalog, comps };
+}
+
+describe('AcademicReader.progress', () => {
+  it('é o cruzamento do histórico com a grade (buildProgress) mais a data da importação', async () => {
+    const m = await montarComGrade();
+    const view = (await m.catalog.readView(PROGRAM.sigaaId))!;
+    const esperado = buildProgress(toProgressInput(contract()), { ...view.curriculum, components: view.components });
+    const r = await m.reader.progress(U);
+    expect(r.progress).toEqual(esperado);
+    expect(r.progress.estimate).toBe(true);
+    expect(r.importedAt).toEqual(IMPORTED_AT);
+  });
+
+  it('não vai ao SIGAA: nunca chama ensureCurriculum', async () => {
+    const m = await montarComGrade();
+    const espia = jest.spyOn(m.catalog, 'ensureCurriculum');
+    await m.reader.progress(U);
+    await m.reader.grade(U);
+    await m.reader.component(U, m.comps[0].code);
+    expect(espia).not.toHaveBeenCalled();
+  });
+
+  it('sem grade guardada: CURRICULUM_UNAVAILABLE, com mensagem que manda abrir a Trajetória', async () => {
+    const m = montar();
+    await m.repo.replaceTranscript(U, contract());
+    await m.repo.saveImport(importState('READY', { programId: '10', importedAt: IMPORTED_AT }));
+    const e = (await m.reader.progress(U).catch((x: unknown) => x)) as AcademicNotReadyError;
+    expect(e).toBeInstanceOf(AcademicNotReadyError);
+    expect(e.reason).toBe('CURRICULUM_UNAVAILABLE');
+    expect(e.message).toContain('Trajetória');
+  });
+
+  it('curso não resolvido (programId nulo): CURRICULUM_UNAVAILABLE, mas perfil e histórico funcionam', async () => {
+    const m = montar();
+    await m.gravar();
+    await expect(m.reader.progress(U)).rejects.toMatchObject({ reason: 'CURRICULUM_UNAVAILABLE' });
+    await expect(m.reader.grade(U)).rejects.toMatchObject({ reason: 'CURRICULUM_UNAVAILABLE' });
+    await expect(m.reader.component(U, 'FISD36')).rejects.toMatchObject({ reason: 'CURRICULUM_UNAVAILABLE' });
+    await expect(m.reader.profile(U)).resolves.toBeDefined();
+    await expect(m.reader.history(U)).resolves.toBeDefined();
+  });
+
+  it('sem histórico: os erros da importação, não o da grade', async () => {
+    const { reader } = montar();
+    await expect(reader.progress(U)).rejects.toMatchObject({ reason: 'NEVER_IMPORTED' });
+  });
+});
+
+describe('AcademicReader.grade', () => {
+  it('sem período devolve o currículo e todos os componentes', async () => {
+    const m = await montarComGrade();
+    const g = await m.reader.grade(U);
+    expect(g.curriculum).toMatchObject({ code: 'G20251', totalHours: 3610, minTerms: 12, avgTerms: 12, maxTerms: 18 });
+    expect(g.components.map((c) => c.code).sort()).toEqual(m.comps.map((c) => c.code).sort());
+  });
+
+  it('com período devolve só os componentes dele', async () => {
+    const m = await montarComGrade();
+    const g = await m.reader.grade(U, 3);
+    expect(g.components.length).toBeGreaterThan(0);
+    expect(g.components.every((c) => c.term === 3)).toBe(true);
+    expect(g.components).toHaveLength(m.comps.filter((c) => c.term === 3).length);
+  });
+});
+
+describe('AcademicReader.component', () => {
+  it('acha o código com espaços e minúsculas, traz o que ele libera e a situação da pessoa', async () => {
+    const m = await montarComGrade();
+    const [primeiro, segundo] = m.comps;
+    const r = await m.reader.component(U, `  ${primeiro.code.toLowerCase()} `);
+    expect(r.component.code).toBe(primeiro.code);
+    expect(r.unlocks).toEqual([{ code: segundo.code, name: segundo.name }]);
+    expect(r.mine).toMatchObject({ code: primeiro.code, state: 'DONE' });
+    expect(r.mine?.lastAttempt).not.toBeNull();
+  });
+
+  it('código fora da grade: ComponentNotFoundError em pt-BR, citando o código', async () => {
+    const m = await montarComGrade();
+    const e = (await m.reader.component(U, 'XXXX99').catch((x: unknown) => x)) as ComponentNotFoundError;
+    expect(e).toBeInstanceOf(ComponentNotFoundError);
+    expect(e.code).toBe('component_not_found');
+    expect(e.message).toContain('XXXX99');
+    expect(e.message).toContain('grade');
   });
 });

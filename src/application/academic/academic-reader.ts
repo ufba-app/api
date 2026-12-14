@@ -1,6 +1,10 @@
+import { buildProgress, type ComponentProgress, type Progress } from '../../domain/academic/progress';
 import type { ProgramLabel } from '../../domain/academic/program-label';
 import { AcademicRepository } from '../ports/academic';
+import type { CatalogComponent, CatalogCurriculum } from '../ports/catalog';
+import { toProgressInput } from './academic-imports';
 import { CatalogService } from './catalog.service';
+import type { CurriculumView } from './curriculum-graph-cache';
 import { programLabelFor } from './program-label';
 import type { TranscriptContract } from './transcript/contract';
 
@@ -43,6 +47,33 @@ export interface HistoryView {
   pending: TranscriptContract['pendingMandatory']['items'];
   equivalences: string[];
   notes: string[];
+}
+
+export interface ProgressResult {
+  importedAt: Date | null;
+  progress: Progress;
+}
+
+export interface GradeResult {
+  /** Totais de horas e prazos (mínimo, médio e máximo de períodos) do currículo Ativo. */
+  curriculum: CatalogCurriculum;
+  components: CatalogComponent[];
+}
+
+export interface ComponentResult {
+  component: CatalogComponent;
+  unlocks: { code: string; name: string }[];
+  /** A situação da pessoa neste componente; nulo se o cálculo do progresso não o trouxe. */
+  mine: ComponentProgress | null;
+}
+
+/** O código não existe na grade do curso da pessoa. A mensagem já é para a pessoa. */
+export class ComponentNotFoundError extends Error {
+  readonly code = 'component_not_found';
+  constructor(componentCode: string) {
+    super(`O componente ${componentCode} não está na grade do seu curso.`);
+    this.name = 'ComponentNotFoundError';
+  }
 }
 
 const NO_TERM = '--';
@@ -91,6 +122,50 @@ export class AcademicReader {
       equivalences: transcript.equivalences,
       notes: transcript.notes,
     };
+  }
+
+  /** O histórico cruzado com a grade do curso (currículo Ativo). Sempre uma estimativa. */
+  async progress(userId: string): Promise<ProgressResult> {
+    const { transcript, importedAt } = await this.stored(userId);
+    const view = await this.curriculum(userId);
+    return { importedAt, progress: this.cross(transcript, view) };
+  }
+
+  /** A grade do curso da pessoa; com `term`, só os componentes daquele período. */
+  async grade(userId: string, term?: number): Promise<GradeResult> {
+    await this.stored(userId);
+    const view = await this.curriculum(userId);
+    const components = term === undefined ? view.components : view.components.filter((c) => c.term === term);
+    return { curriculum: view.curriculum, components };
+  }
+
+  /** Um componente da grade: o que ele libera e a situação da pessoa nele. */
+  async component(userId: string, code: string): Promise<ComponentResult> {
+    const { transcript } = await this.stored(userId);
+    const view = await this.curriculum(userId);
+    const wanted = code.trim().toUpperCase();
+    const component = view.components.find((c) => c.code.toUpperCase() === wanted);
+    if (!component) throw new ComponentNotFoundError(wanted);
+    const names = new Map(view.components.map((c) => [c.code, c.name]));
+    const unlocks = [...new Set(view.graph.unlocks(component.code))]
+      .filter((c) => names.has(c))
+      .map((c) => ({ code: c, name: names.get(c)! }));
+    const p = this.cross(transcript, view);
+    const mine = [...p.required, ...p.electives, ...p.complementary].find((c) => c.code === component.code) ?? null;
+    return { component, unlocks, mine };
+  }
+
+  /** O mesmo cálculo da rota da Trajetória (`AcademicImports.progress`), sem o grafo de arestas. */
+  private cross(transcript: TranscriptContract, view: CurriculumView): Progress {
+    return buildProgress(toProgressInput(transcript), { ...view.curriculum, components: view.components });
+  }
+
+  /** A grade guardada do curso da pessoa. Sem curso resolvido ou sem grade guardada, não vai ao SIGAA: pede a Trajetória. */
+  private async curriculum(userId: string): Promise<CurriculumView> {
+    const programId = (await this.repo.getImport(userId))?.programId;
+    const view = programId ? await this.catalog.readView(programId) : null;
+    if (!view) throw new AcademicNotReadyError('CURRICULUM_UNAVAILABLE');
+    return view;
   }
 
   /** O histórico gravado e a data da importação. Sem histórico, o motivo sai do estado da importação. */
