@@ -185,7 +185,7 @@ export interface ClassroomLinkPort {
 
 /** Conectar o Gmail (app interno, só @ufba.br, uma conta por pessoa). */
 export interface GmailLinkPort {
-  /** `GMAIL_ENABLED=true` e o cliente do app interno configurado. */
+  /** Cliente do app interno configurado (GOOGLE_CLIENT_ID/SECRET). */
   enabled(): boolean;
   startUrl(callbackUrl: string, state: string): Promise<string>;
   /**

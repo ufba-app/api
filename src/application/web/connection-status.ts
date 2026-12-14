@@ -29,7 +29,7 @@ export class ConnectionStatus {
     private readonly offerTimeoutMs: number = 2500,
     /** Saúde gravada das leituras (`source_health`); sem ele, nenhuma conta tem registro (vira `unknown`). */
     private readonly healthRepo?: SourceHealthRepository,
-    /** Única fonte da flag `GMAIL_ENABLED`; ausente = desligado. */
+    /** Gmail ligado = cliente Google configurado; ausente = desligado. */
     private readonly gmail?: GmailLinkPort,
   ) {}
 

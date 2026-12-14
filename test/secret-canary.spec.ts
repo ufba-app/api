@@ -422,7 +422,7 @@ describe('canário: conexão do Gmail', () => {
     }) as typeof fetch;
     const guardadas: unknown[] = [];
     const identity = { conectarConta: async (i: unknown) => void guardadas.push(i) };
-    const link = new GmailLink(identity as never, { client: { clientId: 'cid', clientSecret: 'cs' }, enabled: 'true', fetchFn });
+    const link = new GmailLink(identity as never, { client: { clientId: 'cid', clientSecret: 'cs' }, fetchFn });
     const accounts = { findByUserAndProvider: async () => [], delete: async () => undefined };
     const users = { findProfile: async () => ({ id: 'u1', email: 'ana@ufba.br', name: null }) };
     const svc = new ConnectionsService(
