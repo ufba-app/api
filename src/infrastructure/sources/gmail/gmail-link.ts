@@ -1,6 +1,6 @@
 import { Secret } from '../../../application/shared/secret';
 import type { IdentityService } from '../../../application/identity/identity.service';
-import type { GmailLinkPort } from '../../../application/oauth/oauth-ports';
+import { LinkError, type GmailLinkPort } from '../../../application/oauth/oauth-ports';
 import type { FetchFn } from '../google/google-http';
 import { exchangeCode, GOOGLE_AUTH_URL, GoogleLinkError, userInfo } from '../google/google-oauth-flow';
 
@@ -70,7 +70,7 @@ export class GmailLink implements GmailLinkPort {
     return `${GOOGLE_AUTH_URL}?${params.toString()}`;
   }
 
-  async handleCallback(userId: string, code: string, callbackUrl: string): Promise<{ email: string }> {
+  async handleCallback(userId: string, code: string, callbackUrl: string, expectedEmail: string): Promise<{ email: string }> {
     const c = this.client();
     const tok = await exchangeCode(c, code, callbackUrl);
     const granted = new Set((tok.scope ?? '').split(/\s+/).filter(Boolean));
@@ -89,6 +89,13 @@ export class GmailLink implements GmailLinkPort {
     if (!email) throw new GoogleLinkError('Conta Google sem e-mail');
     if (!email.endsWith(`@${this.dominio}`)) {
       throw new GoogleLinkError(`Escolha uma conta @${this.dominio}`);
+    }
+    // Antes de ler ou guardar qualquer coisa: a conta tem de ser a do login da pessoa (mensagem fixa, sem ecoar o e-mail).
+    if (email !== expectedEmail.trim().toLowerCase()) {
+      throw new LinkError(
+        'Use o Gmail do seu login. A conta escolhida no Google é outra.',
+        'source_account_not_owned',
+      );
     }
     await this.testarLeitura(c.fetchFn, tok.access_token);
     await this.identity.conectarConta({

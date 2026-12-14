@@ -17,7 +17,7 @@ function build(
     enabled?: boolean;
     present?: boolean;
     email?: string;
-    handle?: (userId: string, code: string, cb: string) => Promise<{ email: string }>;
+    handle?: (userId: string, code: string, cb: string, expected: string) => Promise<{ email: string }>;
     stored?: Acc[];
     now?: () => number;
   } = {},
@@ -32,9 +32,11 @@ function build(
     },
     handleCallback:
       opts.handle ??
-      (async (u: string, code: string, cb: string) => {
-        calls.handle.push([u, code, cb]);
-        return { email: opts.email ?? 'ana@ufba.br' };
+      (async (u: string, code: string, cb: string, expected: string) => {
+        calls.handle.push([u, code, cb, expected]);
+        const email = opts.email ?? 'ana@ufba.br';
+        if (email !== expected) throw new LinkError('Use o Gmail do seu login.', 'source_account_not_owned');
+        return { email };
       }),
   };
   const accounts = {
@@ -134,7 +136,7 @@ describe('ConnectionsService (Gmail)', () => {
     const state = stateOf(await svc.gmailStart(P, API));
     const r = await svc.gmailCallback({ state, code: 'cod' }, 'u1', API);
     expect(r).toBe(`${WEB}/connections?connected=gmail`);
-    expect(calls.handle[0]).toEqual(['u1', 'cod', CB]);
+    expect(calls.handle[0]).toEqual(['u1', 'cod', CB, 'ana@ufba.br']);
   });
 
   it('reconectar substitui: contas antigas do Gmail da pessoa saem', async () => {
@@ -144,14 +146,14 @@ describe('ConnectionsService (Gmail)', () => {
     expect(calls.deleted).toEqual(['old']);
   });
 
-  it('e-mail diferente do login: recusa com mensagem fixa e não guarda nada', async () => {
-    const { svc, calls } = build({ email: 'outra@ufba.br', stored: [{ id: 'x', accountKey: 'outra@ufba.br' }] });
+  it('e-mail diferente do login: recusa com mensagem fixa, não guarda nada e não mexe na conta antiga', async () => {
+    const { svc, calls } = build({ email: 'outra@ufba.br', stored: [{ id: 'antiga', accountKey: 'ana@ufba.br' }] });
     const state = stateOf(await svc.gmailStart(P, API));
     const r = new URL(await svc.gmailCallback({ state, code: 'c' }, 'u1', API));
     expect(r.searchParams.get('error')).toBe('source_account_not_owned');
-    expect(r.searchParams.get('message')).toContain('ana@ufba.br');
+    expect(r.searchParams.get('message')).not.toContain('outra@ufba.br');
     expect(r.searchParams.get('connected')).toBeNull();
-    expect(calls.deleted).toEqual(['x']);
+    expect(calls.deleted).toEqual([]);
   });
 
   it('falha da conexão: mensagem do LinkError passa; erro desconhecido vira texto fixo', async () => {

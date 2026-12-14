@@ -406,6 +406,7 @@ describe('canário: conexão do Gmail', () => {
   it('code e tokens nunca saem em log, erro ou redirecionamento (sucesso, recusa e falha)', async () => {
     const { GmailLink, GMAIL_READONLY_SCOPE, GMAIL_SEND_SCOPE } = await import('../src/infrastructure/sources/gmail/gmail-link');
     let tokenStatus = 200;
+    let googleEmail = 'ana@ufba.br';
     const fetchFn = (async (url: string | URL) => {
       const u = String(url);
       if (u.startsWith('https://oauth2.googleapis.com/token')) {
@@ -416,7 +417,7 @@ describe('canário: conexão do Gmail', () => {
             )
           : new Response(`{"error":"${CODE} ${REFRESH_G}"}`, { status: 400 });
       }
-      if (u.includes('userinfo')) return new Response(JSON.stringify({ email: 'ana@ufba.br' }), { status: 200 });
+      if (u.includes('userinfo')) return new Response(JSON.stringify({ email: googleEmail }), { status: 200 });
       return new Response('{}', { status: 200 });
     }) as typeof fetch;
     const guardadas: unknown[] = [];
@@ -431,8 +432,9 @@ describe('canário: conexão do Gmail', () => {
     );
     const urls: string[] = [];
     const saida = await captureOutput(async () => {
-      for (const status of [200, 400]) {
+      for (const [status, email] of [[200, 'ana@ufba.br'], [400, 'ana@ufba.br'], [200, 'outra@ufba.br']] as const) {
         tokenStatus = status;
+        googleEmail = email;
         const start = await svc.gmailStart({ userId: 'u1', clientId: 'c' }, 'https://api.ufba.app');
         const state = new URL(start).searchParams.get('state')!;
         urls.push(await svc.gmailCallback({ state, code: CODE }, 'u1', 'https://api.ufba.app'));
@@ -440,6 +442,8 @@ describe('canário: conexão do Gmail', () => {
     });
     expect(urls[0]).toContain('connected=gmail');
     expect(urls[1]).toContain('error=source_unavailable');
+    expect(urls[2]).toContain('error=source_account_not_owned');
+    expect(guardadas).toHaveLength(1); // só a conexão que deu certo guardou algo
     const tudo = [saida, ...urls].join('\n');
     for (const seg of [CODE, ACCESS_G, REFRESH_G]) expect(tudo).not.toContain(seg);
   });

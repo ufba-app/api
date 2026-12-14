@@ -52,7 +52,7 @@ describe('GmailLink', () => {
 
   it('handleCallback guarda a conta (provider GMAIL, accountKey = e-mail em minúsculas) quando os dois escopos vieram', async () => {
     const { link, conectarConta } = build();
-    await expect(link.handleCallback('u1', 'code', 'cb')).resolves.toEqual({ email: 'aluno@ufba.br' });
+    await expect(link.handleCallback('u1', 'code', 'cb', 'aluno@ufba.br')).resolves.toEqual({ email: 'aluno@ufba.br' });
     expect(conectarConta).toHaveBeenCalledWith({
       userId: 'u1',
       provider: 'GMAIL',
@@ -67,7 +67,7 @@ describe('GmailLink', () => {
     ['gmail.readonly', `openid email ${SEND}`],
   ])('recusa e não guarda nada se a resposta do token não traz %s', async (_n, scope) => {
     const { link, conectarConta, calls } = build({ scope });
-    const p = link.handleCallback('u1', 'code', 'cb');
+    const p = link.handleCallback('u1', 'code', 'cb', 'aluno@ufba.br');
     await expect(p).rejects.toThrow(GoogleLinkError);
     await expect(p).rejects.toThrow(/todas as permissões/);
     expect(conectarConta).not.toHaveBeenCalled();
@@ -76,25 +76,34 @@ describe('GmailLink', () => {
 
   it('recusa e-mail fora de @ufba.br', async () => {
     const { link, conectarConta } = build({ email: 'aluno@gmail.com' });
-    await expect(link.handleCallback('u1', 'code', 'cb')).rejects.toThrow(GoogleLinkError);
+    await expect(link.handleCallback('u1', 'code', 'cb', 'aluno@ufba.br')).rejects.toThrow(GoogleLinkError);
     expect(conectarConta).not.toHaveBeenCalled();
+  });
+
+  it('recusa quando o e-mail da conta Google difere do esperado e não guarda nada', async () => {
+    const { link, conectarConta, calls } = build({ email: 'outra@ufba.br' });
+    const e = await link.handleCallback('u1', 'code', 'cb', 'aluno@ufba.br').catch((x: unknown) => x);
+    expect(e).toMatchObject({ code: 'source_account_not_owned' });
+    expect((e as Error).message).not.toContain('outra@ufba.br');
+    expect(conectarConta).not.toHaveBeenCalled();
+    expect(calls.some((u) => u.includes('gmail.googleapis.com'))).toBe(false);
   });
 
   it('recusa sem refresh_token', async () => {
     const { link, conectarConta } = build({ refresh: false });
-    await expect(link.handleCallback('u1', 'code', 'cb')).rejects.toThrow(GoogleLinkError);
+    await expect(link.handleCallback('u1', 'code', 'cb', 'aluno@ufba.br')).rejects.toThrow(GoogleLinkError);
     expect(conectarConta).not.toHaveBeenCalled();
   });
 
   it('faz 1 leitura de teste em users/me/profile e recusa se 403', async () => {
     const ok = build();
-    await ok.link.handleCallback('u1', 'code', 'cb');
+    await ok.link.handleCallback('u1', 'code', 'cb', 'aluno@ufba.br');
     expect(ok.calls.filter((c) => c.includes('gmail.googleapis.com'))).toEqual([
       'https://gmail.googleapis.com/gmail/v1/users/me/profile',
     ]);
 
     const { link, conectarConta } = build({ profileStatus: 403 });
-    const p = link.handleCallback('u1', 'code', 'cb');
+    const p = link.handleCallback('u1', 'code', 'cb', 'aluno@ufba.br');
     await expect(p).rejects.toThrow(GoogleLinkError);
     await expect(p).rejects.toThrow(/Gmail/);
     await expect(p).rejects.not.toThrow(/SEGREDO/);

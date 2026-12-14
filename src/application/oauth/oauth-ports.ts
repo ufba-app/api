@@ -188,8 +188,11 @@ export interface GmailLinkPort {
   /** `GMAIL_ENABLED=true` e o cliente do app interno configurado. */
   enabled(): boolean;
   startUrl(callbackUrl: string, state: string): Promise<string>;
-  /** Troca o code, exige os dois escopos do Gmail, confere o domínio, faz 1 leitura de teste e guarda o refresh token. */
-  handleCallback(userId: string, code: string, callbackUrl: string): Promise<{ email: string }>;
+  /**
+   * Troca o code, exige os dois escopos do Gmail, confere o domínio e que a conta é a de `expectedEmail` (o login da
+   * pessoa; senão `LinkError` `source_account_not_owned`, sem guardar nada), faz 1 leitura de teste e guarda o refresh token.
+   */
+  handleCallback(userId: string, code: string, callbackUrl: string, expectedEmail: string): Promise<{ email: string }>;
 }
 
 /**

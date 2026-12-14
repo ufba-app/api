@@ -280,27 +280,22 @@ export class ConnectionsService {
       return back({ error: 'access_denied', message: 'Conexão com o Gmail cancelada na tela do Google.' });
     }
     try {
-      const { email } = await this.gmail.handleCallback(st.userId, q.code, googleCallback(callbackBase));
-      const profile = await this.users.findProfile(st.userId);
-      const login = profile?.email?.toLowerCase();
-      const escolhida = email.toLowerCase();
-      const mine = await this.accounts.findByUserAndProvider(st.userId, 'GMAIL');
-      if (!login || login !== escolhida) {
-        // O link já guardou a conta: desfaz, nada fica.
-        for (const a of mine.filter((a) => a.accountKey.toLowerCase() === escolhida)) await this.accounts.delete(a.id);
-        return back({
-          error: 'source_account_not_owned',
-          message: `Use o Gmail do seu login${login ? ` (${login})` : ''}. A conta escolhida no Google é outra.`,
-        });
+      const login = (await this.users.findProfile(st.userId))?.email?.toLowerCase();
+      if (!login) {
+        return back({ error: 'source_account_not_owned', message: 'Use o Gmail do seu login. A conta escolhida no Google é outra.' });
       }
-      // Uma conta por pessoa: reconectar substitui.
-      for (const a of mine.filter((a) => a.accountKey.toLowerCase() !== login)) await this.accounts.delete(a.id);
+      // O link confere o e-mail ANTES de guardar: uma tentativa recusada não grava nada e deixa a conta antiga intacta.
+      const { email } = await this.gmail.handleCallback(st.userId, q.code, googleCallback(callbackBase), login);
+      // Uma conta por pessoa: reconectar substitui (as outras só saem depois de a nova estar guardada).
+      const mine = await this.accounts.findByUserAndProvider(st.userId, 'GMAIL');
+      for (const a of mine.filter((a) => a.accountKey.toLowerCase() !== email.toLowerCase())) await this.accounts.delete(a.id);
       return back({ connected: 'gmail' });
     } catch (e) {
       // Só mensagens fixas do próprio link (LinkError/GoogleLinkError); qualquer outro erro vira texto genérico.
       const msg =
         e instanceof LinkError || (e instanceof Error && e.name === 'GoogleLinkError') ? e.message : 'Falha ao conectar o Gmail.';
-      return back({ error: 'source_unavailable', message: msg });
+      const error = e instanceof LinkError && e.code === 'source_account_not_owned' ? e.code : 'source_unavailable';
+      return back({ error, message: msg });
     }
   }
 
