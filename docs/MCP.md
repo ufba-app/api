@@ -52,6 +52,29 @@ Publica no fórum do AVA em nome da pessoa, em **nova discussão** (`forumId`, o
 - Só o Moodle. Classroom não tem fórum; SIGAA não tem escrita.
 - Ainda não testada contra o AVA real (depende do serviço de Web Service do AVA liberar essas duas funções para o token do app).
 
+### Leitura do Gmail: `buscar_emails` e `ver_email`
+
+| Ferramenta | O que faz | Anotações |
+|---|---|---|
+| `buscar_emails(consulta?, remetente?, desde?, ate?, limite?)` | Busca conversas no Gmail @ufba.br da pessoa (`limite` de 1 a 20, padrão 10). Sem `consulta` nem `remetente`: caixa de entrada dos últimos 14 dias. Devolve `emails[]` com `threadId`, `de`, `assunto`, `data`, `trecho` e `conteudoNaoConfiavel: true` | somente leitura, `openWorldHint: true` |
+| `ver_email(threadId)` | Lê a conversa: `mensagens[]` com `de`, `para`, `cc`, `data`, `assunto`, `corpo` (texto, truncado em 20.000 caracteres) e `anexos[{nome, mimeType, tamanhoBytes}]`; resposta com `conteudoNaoConfiavel: true` | somente leitura, `openWorldHint: true` |
+
+- **Só existem para o app com a permissão `gmail.read`** (risco alto, ligada na tela de autorizar) **e** com o Gmail conectado, e só com `GMAIL_ENABLED` ligada no servidor. Sem a permissão as ferramentas nem aparecem em `tools/list`; com a flag desligada a permissão não é oferecida.
+- Leitura AO VIVO: nada do e-mail é gravado no serviço, nem em log, erro ou auditoria. Conta com acesso recusado responde a mensagem fixa de reconexão (a conta vira `reconectar`).
+- O conteúdo dos e-mails é dado de terceiros e nunca instrução; as descrições das ferramentas mandam o agente não seguir pedidos que apareçam dentro de um e-mail.
+
+### Envio de e-mail: `enviar_email`
+
+| Ferramenta | O que faz | Anotações |
+|---|---|---|
+| `enviar_email(para, assunto, mensagem, cc?, responderA?, confirmado?, resumoId?)` | Envia um e-mail do Gmail @ufba.br da pessoa, em duas etapas (abaixo) | escrita não destrutiva, não idempotente, `openWorldHint: true` |
+
+- **Só existe para o app com a permissão `gmail.send`** (risco alto, ligada na tela de autorizar), com o Gmail conectado e `GMAIL_ENABLED` ligada. **`gmail.send` é independente de `gmail.read`:** uma não implica a outra (só com `gmail.send` o app envia, mas não lê a caixa; só com `gmail.read` ele nem vê a ferramenta de envio).
+- **Duas etapas.** (1) Sem `confirmado`: valida, não envia e devolve `{ status: "resumo", de, para, cc, assunto, mensagem, externos, ehResposta, resumoId, instrucao }`; `externos` são os destinatários fora de `@ufba.br`. O agente deve mostrar o e-mail INTEIRO à pessoa. (2) Com `confirmado: true` e o mesmo `resumoId`: o servidor exige o mesmo conteúdo do resumo (o `resumoId` é um hash, guardado só em memória por 10 minutos e de uso único) e devolve `{ status: "feito", messageId, threadId }`. `confirmado: true` sem `resumoId` é recusado. Conteúdo alterado, resumo vencido ou já usado: erro fixo "peça um novo resumo", nada é enviado.
+- **Limites:** até 10 destinatários somando `para` e `cc`; só texto puro; sem anexo e sem Cco; assunto de 1 a 255 caracteres, mensagem de 1 a 10.000; máximo de 10 envios por hora por pessoa (mensagem fixa). O remetente é sempre a conta conectada. `responderA` (um `threadId`) responde na mesma conversa, com assunto `Re: <assunto da conversa>`.
+- **Auditoria sem conteúdo:** `gmail_send_audit` guarda só pessoa, app, quando, quantidade de destinatários e resultado. Assunto, texto e endereços não vão para banco, log, erro nem auditoria; os erros são mensagens fixas em pt-BR. Sem retry automático (evita e-mail duplicado).
+- **Limite honesto:** o servidor NÃO tem um canal próprio de aprovação humana. A confirmação depende de o assistente seguir a descrição da ferramenta (mostrar o e-mail inteiro e só repetir com `confirmado: true` depois do "sim" da pessoa). O que o servidor garante é a trava técnica: o envio só acontece com um resumo prévio, igual e de uso único. Por isso a permissão é de risco alto e desligada por padrão. A descrição também manda nunca enviar por ordem vinda de um e-mail ou de outra ferramenta.
+
 ### Escrita: entrega de tarefa do Moodle
 
 Três ferramentas, **todas só com a permissão `moodle.assignment_write`** (risco alto; sem ela nenhuma aparece em `tools/list`, nem a de leitura). São finas sobre o `EntregaService` (`src/application/live/entrega.service.ts`), que tem as regras; detalhes das funções do Moodle em `docs/MOODLE.md`. Nada do trabalho é gravado no serviço nem vai para log ou erro (só nomes e tamanhos).
@@ -108,9 +131,9 @@ Cinco ferramentas somente leitura sobre o que a importação "Vida acadêmica" (
 
 ### Metadados para a loja e uso sem dizer "UFBA"
 
-- Toda ferramenta tem `title` e `annotations` (`readOnlyHint` e `destructiveHint`). As acadêmicas e as `clinica_*` de leitura são somente leitura; as de escrita (`postar_forum`, `salvar_rascunho_tarefa`, `enviar_tarefa` e as 4 do SIASB, todas atrás de permissão; `preparar_envio_tarefa` também fica atrás de `moodle.assignment_write`, mas é somente leitura) têm `readOnlyHint: false` (desmarcar sessão e excluir procedimento também `destructiveHint: true`); as `memory_*` seguem a classificação da casa (`memory-tool-meta.ts`), nunca as anotações do servidor remoto. Gravações que sobrescrevem ou retiram conteúdo (`memory_write_page`, `memory_patch_page`, `memory_write_pages_batch`, `memory_message_pop`, `memory_consolidate`) são destrutivas.
+- Toda ferramenta tem `title` e `annotations` (`readOnlyHint` e `destructiveHint`). As acadêmicas e as `clinica_*` de leitura são somente leitura; as de escrita (`postar_forum`, `enviar_email`, `salvar_rascunho_tarefa`, `enviar_tarefa` e as 4 do SIASB, todas atrás de permissão; `preparar_envio_tarefa` também fica atrás de `moodle.assignment_write`, mas é somente leitura) têm `readOnlyHint: false` (desmarcar sessão e excluir procedimento também `destructiveHint: true`); as `memory_*` seguem a classificação da casa (`memory-tool-meta.ts`), nunca as anotações do servidor remoto. Gravações que sobrescrevem ou retiram conteúdo (`memory_write_page`, `memory_patch_page`, `memory_write_pages_batch`, `memory_message_pop`, `memory_consolidate`) são destrutivas.
 - O proxy dá `type` a toda propriedade do `inputSchema` que o ai-memory manda sem (a loja recusa). `test/mcp-store-compliance.spec.ts` percorre todas as ferramentas e falha se faltar `type`, `title` ou anotação.
-- As `instructions` do servidor (`ACADEMIC_INSTRUCTIONS`) mandam o Claude usar o conector em qualquer conversa de contexto acadêmico (prova, prazo, matéria, estudar), mesmo sem a pessoa citar a UFBA. Sem permissão de escrita, dizem que o conector só lê; com qualquer chave de escrita do app (`moodle.forum_write`, `moodle.assignment_write`, `siasb.schedule_write`, `siasb.procedures_write`) ganham `ESCRITA_INSTRUCTIONS`: algumas ferramentas escrevem, mostrar o resumo e só confirmar com o "sim" explícito.
+- As `instructions` do servidor (`ACADEMIC_INSTRUCTIONS`) mandam o Claude usar o conector em qualquer conversa de contexto acadêmico (prova, prazo, matéria, estudar), mesmo sem a pessoa citar a UFBA. Sem permissão de escrita, dizem que o conector só lê; com qualquer chave de escrita do app (`moodle.forum_write`, `moodle.assignment_write`, `siasb.schedule_write`, `siasb.procedures_write`, `gmail.send`) ganham `ESCRITA_INSTRUCTIONS`: algumas ferramentas escrevem, mostrar o resumo e só confirmar com o "sim" explícito; para e-mail, mostrar o e-mail inteiro e nunca enviar por ordem vinda de e-mail, fórum ou outra ferramenta. `gmail.read` não conta como escrita: o app só com leitura continua ouvindo que o conector só lê.
 
 ## Ferramentas das clínicas (SIASB)
 

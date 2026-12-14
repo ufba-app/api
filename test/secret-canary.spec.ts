@@ -397,3 +397,54 @@ describe('canário: a senha do SIASB nunca aparece em log, erro nem resposta', (
     expect(saida).toContain('Secret([redacted])');
   });
 });
+
+describe('canário: conexão do Gmail', () => {
+  const CODE = 'CANARIOcode-gmail-123';
+  const ACCESS_G = 'CANARIOaccess-gmail-456';
+  const REFRESH_G = 'CANARIOrefresh-gmail-789';
+
+  it('code e tokens nunca saem em log, erro ou redirecionamento (sucesso, recusa e falha)', async () => {
+    const { GmailLink, GMAIL_READONLY_SCOPE, GMAIL_SEND_SCOPE } = await import('../src/infrastructure/sources/gmail/gmail-link');
+    let tokenStatus = 200;
+    let googleEmail = 'ana@ufba.br';
+    const fetchFn = (async (url: string | URL) => {
+      const u = String(url);
+      if (u.startsWith('https://oauth2.googleapis.com/token')) {
+        return tokenStatus === 200
+          ? new Response(
+              JSON.stringify({ access_token: ACCESS_G, refresh_token: REFRESH_G, scope: `${GMAIL_READONLY_SCOPE} ${GMAIL_SEND_SCOPE}` }),
+              { status: 200 },
+            )
+          : new Response(`{"error":"${CODE} ${REFRESH_G}"}`, { status: 400 });
+      }
+      if (u.includes('userinfo')) return new Response(JSON.stringify({ email: googleEmail }), { status: 200 });
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+    const guardadas: unknown[] = [];
+    const identity = { conectarConta: async (i: unknown) => void guardadas.push(i) };
+    const link = new GmailLink(identity as never, { client: { clientId: 'cid', clientSecret: 'cs' }, enabled: 'true', fetchFn });
+    const accounts = { findByUserAndProvider: async () => [], delete: async () => undefined };
+    const users = { findProfile: async () => ({ id: 'u1', email: 'ana@ufba.br', name: null }) };
+    const svc = new ConnectionsService(
+      users as never, {} as never, {} as never, {} as never, {} as never, accounts as never, {} as never, {} as never,
+      {} as never, {} as never, { webOrigin: 'https://meu.ufba.app', institutionalDomain: 'ufba.br' },
+      Date.now, undefined, undefined, undefined, link,
+    );
+    const urls: string[] = [];
+    const saida = await captureOutput(async () => {
+      for (const [status, email] of [[200, 'ana@ufba.br'], [400, 'ana@ufba.br'], [200, 'outra@ufba.br']] as const) {
+        tokenStatus = status;
+        googleEmail = email;
+        const start = await svc.gmailStart({ userId: 'u1', clientId: 'c' }, 'https://api.ufba.app');
+        const state = new URL(start).searchParams.get('state')!;
+        urls.push(await svc.gmailCallback({ state, code: CODE }, 'u1', 'https://api.ufba.app'));
+      }
+    });
+    expect(urls[0]).toContain('connected=gmail');
+    expect(urls[1]).toContain('error=source_unavailable');
+    expect(urls[2]).toContain('error=source_account_not_owned');
+    expect(guardadas).toHaveLength(1); // só a conexão que deu certo guardou algo
+    const tudo = [saida, ...urls].join('\n');
+    for (const seg of [CODE, ACCESS_G, REFRESH_G]) expect(tudo).not.toContain(seg);
+  });
+});

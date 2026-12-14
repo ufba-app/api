@@ -35,6 +35,7 @@ model User {
   siasbSessions    SiasbSyncedSession[]
   siasbSyncState   SiasbSyncState?
   siasbWriteAudits SiasbWriteAudit[]
+  gmailSendAudits  GmailSendAudit[]
   sourceHealth     SourceHealth[]
 
   @@map("users")

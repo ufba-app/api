@@ -1,12 +1,16 @@
-import { Injectable } from '@nestjs/common';
-import { ConsultaService, EntregaInvalidaError, type Quem } from '../../application/live/consulta.service';
+import { Injectable, Optional } from '@nestjs/common';
+import { ConsultaService, EntregaInvalidaError, FonteNaoConectadaError, type Quem } from '../../application/live/consulta.service';
 import { DownloadLinks } from '../../application/live/download-links';
 import { EntregaService } from '../../application/live/entrega.service';
+import { GmailService } from '../../application/gmail/gmail.service';
 import type { ArquivoParaEnvio } from '../../application/ports/live-source';
 import { isWebChatClient } from '../../application/memory/connect-guide';
 import type { Provider } from '../../application/ports/source-gateway';
 import type {
   BaixarAnexoInput,
+  BuscarEmailsInput,
+  EnviarEmailInput,
+  VerEmailInput,
   EnvioTarefaInput,
   Fonte,
   ListarCursosInput,
@@ -76,6 +80,11 @@ const INSTRUCAO_CONFIRMAR =
   'Nada foi gravado ainda. Mostre este resumo à pessoa (tarefa, arquivos, texto e `efeito`) e pergunte se confirma. ' +
   'Só depois de um "sim" claro dela, repita a mesma ferramenta com este `confirmacaoId` (vale uma vez, até `expiraEm`).';
 
+const INSTRUCAO_RESUMO_EMAIL =
+  'NADA foi enviado ainda. Mostre à pessoa o e-mail INTEIRO: remetente (`de`), todos os destinatários (`para` e `cc`), o assunto e o texto completo. ' +
+  'Destaque os `externos` (destinatários fora de @ufba.br). Só depois do "sim" explícito dela, chame esta ferramenta de novo com ' +
+  '`confirmado: true` e o MESMO `resumoId` (o resumo vale uma vez e por 10 minutos). Para mudar qualquer coisa, peça um novo resumo, sem `confirmado`.';
+
 /** Adapta o `ConsultaService` (leitura ao vivo) e o `EntregaService` às ferramentas MCP. Sem regra de negócio. */
 @Injectable()
 export class McpUseCasesImpl implements McpUseCases {
@@ -83,7 +92,74 @@ export class McpUseCasesImpl implements McpUseCases {
     private readonly consulta: ConsultaService,
     private readonly downloads: DownloadLinks,
     private readonly entrega: EntregaService,
+    /** Ausente quando o servidor não tem credenciais Google: as ferramentas de e-mail respondem mensagem fixa. */
+    @Optional() private readonly gmail?: GmailService,
   ) {}
+
+  async buscarEmails(p: McpPrincipal, i: BuscarEmailsInput) {
+    const emails = await this.gmailService().search(quem(p), {
+      consulta: i.consulta,
+      remetente: i.remetente,
+      desde: i.desde,
+      ate: i.ate,
+      limite: i.limite,
+    });
+    return {
+      emails: emails.map((m) => ({ threadId: m.threadId, de: m.from, assunto: m.subject, data: m.date, trecho: m.snippet })),
+      conteudoNaoConfiavel: true,
+    };
+  }
+
+  async verEmail(p: McpPrincipal, i: VerEmailInput) {
+    const t = await this.gmailService().thread(quem(p), i.threadId);
+    return {
+      threadId: t.threadId,
+      conteudoNaoConfiavel: t.untrusted,
+      mensagens: t.messages.map((m) => ({
+        de: m.from,
+        para: m.to,
+        cc: m.cc,
+        data: m.date,
+        assunto: m.subject,
+        corpo: m.body,
+        anexos: m.attachments.map((a) => ({ nome: a.name, mimeType: a.mimeType, tamanhoBytes: a.sizeBytes })),
+      })),
+    };
+  }
+
+  async enviarEmail(p: McpPrincipal, i: EnviarEmailInput) {
+    const gmail = this.gmailService();
+    const mail = {
+      to: i.para,
+      cc: i.cc ?? [],
+      subject: i.assunto,
+      text: i.mensagem,
+      ...(i.responderA ? { replyTo: { threadId: i.responderA } } : {}),
+    };
+    if (i.confirmado === true) {
+      if (!i.resumoId) throw new Error('Para enviar, peça primeiro o resumo (chame sem `confirmado`), mostre-o à pessoa e repita com o `resumoId` recebido. Nada foi enviado.');
+      const r = await gmail.enviar(quem(p), mail, i.resumoId);
+      return { status: 'feito' as const, messageId: r.messageId, threadId: r.threadId };
+    }
+    const r = await gmail.prepararEnvio(quem(p), mail);
+    return {
+      status: 'resumo' as const,
+      de: r.de,
+      para: r.para,
+      cc: r.cc,
+      assunto: r.assunto,
+      mensagem: r.mensagem,
+      externos: r.externos,
+      ehResposta: r.resposta,
+      resumoId: r.resumoId,
+      instrucao: INSTRUCAO_RESUMO_EMAIL,
+    };
+  }
+
+  private gmailService(): GmailService {
+    if (!this.gmail) throw new FonteNaoConectadaError('Gmail não está disponível neste servidor');
+    return this.gmail;
+  }
 
   async prepararEnvioTarefa(p: McpPrincipal, i: PrepararEnvioInput) {
     const preparo = await this.entrega.preparar(quem(p), { conta: i.conta, cursoId: i.cursoId, tarefaId: i.tarefaId });

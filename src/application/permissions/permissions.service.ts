@@ -62,6 +62,20 @@ export const PERMISSION_CATALOG: Record<PermissionKey, PermissionDef> = {
       'Permite que o app entregue trabalhos no AVA em seu nome: enviar o arquivo ou o texto de uma tarefa. O professor passa a ver a entrega, e ela não pode ser desfeita pelo app. Cada envio pede a sua confirmação antes de ser feito.',
     risk: 'high',
   },
+  'gmail.read': {
+    source: 'gmail',
+    title: 'Ler seus e-mails pelo app',
+    description:
+      'Permite que o app leia e busque e-mails na sua caixa @ufba.br. O conteúdo continua na sua caixa de entrada e não é copiado para o serviço. Atenção: e-mails podem conter dados sensíveis, e o app passa a ter acesso a eles enquanto a permissão estiver ligada.',
+    risk: 'high',
+  },
+  'gmail.send': {
+    source: 'gmail',
+    title: 'Enviar e-mails pelo app',
+    description:
+      'Permite que o app envie e-mails a partir do seu endereço @ufba.br, para qualquer destinatário. Os destinatários são pessoas reais e um e-mail enviado não pode ser desfeito pelo app. Cada envio pede a sua confirmação antes de ser feito. Isso NÃO inclui ler a sua caixa de entrada: a leitura é outra permissão.',
+    risk: 'high',
+  },
 };
 
 /** O que a pessoa tem em cada fonte: conexão (em qualquer estado, inclusive reconectar) e acesso (a fonte é oferecida a ela). */
@@ -160,7 +174,13 @@ export class PermissionsService {
   /** As chaves concedidas ao APP que chama (o MCP só registra ferramentas de escrita cuja chave está aqui). Sem app: nenhuma. */
   async grantedKeys(userId: string, clientId?: string): Promise<ReadonlySet<string>> {
     if (!clientId) return new Set();
-    return new Set((await this.repo.keysOf(userId, clientId)).filter(isKey));
+    const keys = (await this.repo.keysOf(userId, clientId)).filter(isKey);
+    // Só vale a chave cuja fonte a pessoa ainda acessa (ex.: gmail some com a flag desligada, mesmo com a concessão guardada).
+    const ok = new Map<string, boolean>();
+    for (const s of new Set(keys.map((k) => PERMISSION_CATALOG[k].source))) {
+      ok.set(s, (await this.connections.hasSource(userId, s)) || (await this.connections.hasAccess(userId, s)));
+    }
+    return new Set(keys.filter((k) => ok.get(PERMISSION_CATALOG[k].source)));
   }
 
   /** A fonte foi desconectada: as permissões dela somem de todos os apps (não ficam ligadas para uma conexão futura). */

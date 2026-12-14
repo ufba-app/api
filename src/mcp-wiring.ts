@@ -6,6 +6,7 @@ import { DownloadLinks } from './application/live/download-links';
 import { EntregaService } from './application/live/entrega.service';
 import {
   CLASSROOM_LINK,
+  GMAIL_LINK,
   CHAVE_DO_CLIENTE,
   GOOGLE_LINK,
   MOODLE_LINK,
@@ -14,6 +15,7 @@ import {
   USER_DIRECTORY,
   type ChaveDoClientePort,
   type ClassroomLinkPort,
+  type GmailLinkPort,
   type MoodleLinkPort,
   type OAuthStore,
   type SigaaLinkPort,
@@ -61,6 +63,13 @@ import { SiasbAlerts } from './application/siasb/siasb-alerts';
 import { SiasbCopyRepository } from './application/ports/siasb-copy';
 import { AesSecretCipher } from './infrastructure/crypto/aes-secret-cipher';
 import { ClassroomLink } from './infrastructure/sources/classroom/classroom-link';
+import { GmailService } from './application/gmail/gmail.service';
+import { SourceHealthRecorder } from './application/live/source-health-recorder';
+import { GmailSendAuditRepository } from './application/ports/gmail-send-audit';
+import { GmailClient } from './infrastructure/sources/gmail/gmail-client';
+import { buildRawMessage } from './infrastructure/sources/gmail/mime-build';
+import { GoogleAuth } from './infrastructure/sources/google/google-http';
+import { GmailLink } from './infrastructure/sources/gmail/gmail-link';
 import { GoogleOAuthLink } from './infrastructure/sources/google/google-oauth-link';
 import { SigaaLink } from './infrastructure/sources/sigaa/sigaa-link';
 import { MoodleLink } from './infrastructure/sources/moodle/moodle-link';
@@ -90,8 +99,37 @@ export const mcpProviders: Provider[] = [
   // Ferramentas MCP: leitura ao vivo nas fontes + links de download.
   {
     provide: MCP_USE_CASES,
-    useFactory: (consulta: ConsultaService, downloads: DownloadLinks, entrega: EntregaService) => new McpUseCasesImpl(consulta, downloads, entrega),
-    inject: [ConsultaService, DownloadLinks, EntregaService],
+    useFactory: (consulta: ConsultaService, downloads: DownloadLinks, entrega: EntregaService, gmail: GmailService | undefined) =>
+      new McpUseCasesImpl(consulta, downloads, entrega, gmail),
+    inject: [ConsultaService, DownloadLinks, EntregaService, GmailService],
+  },
+  // Gmail ao vivo (app interno: GOOGLE_CLIENT_ID/SECRET). Sem as credenciais não existe (undefined) e o app sobe igual.
+  {
+    provide: GmailService,
+    useFactory: (
+      consulta: ConsultaService,
+      accounts: SourceAccountRepository,
+      cipher: SecretCipher,
+      saude: SourceHealthRecorder,
+      audit: GmailSendAuditRepository,
+      link: GmailLinkPort,
+    ): GmailService | undefined => {
+      // Mesma fonte da verdade da conexão: GMAIL_ENABLED=true e credenciais do app interno.
+      if (!link.enabled()) return undefined;
+      const clientId = process.env.GOOGLE_CLIENT_ID;
+      const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+      if (!clientId || !clientSecret) return undefined;
+      return new GmailService(
+        new GmailClient(new GoogleAuth({ clientId, clientSecret })),
+        consulta,
+        accounts,
+        cipher,
+        audit,
+        buildRawMessage,
+        saude,
+      );
+    },
+    inject: [ConsultaService, SourceAccountRepository, SecretCipher, SourceHealthRecorder, GmailSendAuditRepository, GMAIL_LINK],
   },
 
   // Clientes OAuth: registro dinâmico (banco) e documento de metadados (client_id = URL https), com a lista de
@@ -119,8 +157,9 @@ export const mcpProviders: Provider[] = [
       slots: SigaaMasterSlotRepository,
       siasb: SiasbLink,
       health: SourceHealthRepository,
-    ) => new ConnectionStatus(cofre, accounts, classroom, slots, siasb, Date.now, undefined, health),
-    inject: [CofreSigaa, SourceAccountRepository, CLASSROOM_LINK, SigaaMasterSlotRepository, SiasbLink, SourceHealthRepository],
+      gmail: GmailLinkPort,
+    ) => new ConnectionStatus(cofre, accounts, classroom, slots, siasb, Date.now, undefined, health, gmail),
+    inject: [CofreSigaa, SourceAccountRepository, CLASSROOM_LINK, SigaaMasterSlotRepository, SiasbLink, SourceHealthRepository, GMAIL_LINK],
   },
   {
     provide: SigaaPairings,
@@ -159,6 +198,7 @@ export const mcpProviders: Provider[] = [
       siasb: SiasbLink,
       permissions: PermissionsService,
       syncer: SiasbSyncer,
+      gmail: GmailLinkPort,
     ) =>
       new ConnectionsService(
         users,
@@ -176,6 +216,7 @@ export const mcpProviders: Provider[] = [
         (userId, source) => permissions.sourceDisconnected(userId, source),
         async (userId) => void (await syncer.syncUser(userId)),
         (userId) => syncer.syncUser(userId),
+        gmail,
       ),
     inject: [
       USER_DIRECTORY,
@@ -190,6 +231,7 @@ export const mcpProviders: Provider[] = [
       SiasbLink,
       PermissionsService,
       SiasbSyncer,
+      GMAIL_LINK,
     ],
   },
   {
@@ -274,6 +316,7 @@ export const mcpProviders: Provider[] = [
     inject: [IdentityService, SourceAccountRepository],
   },
   { provide: MOODLE_LINK, useFactory: () => new MoodleLink() },
+  { provide: GMAIL_LINK, useFactory: (identity: IdentityService) => new GmailLink(identity), inject: [IdentityService] },
 
   // Bearer: chave de API (`plt_`) e token OAuth, nesta ordem. REST e MCP usam a mesma lista.
   {

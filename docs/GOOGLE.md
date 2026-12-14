@@ -50,3 +50,15 @@ A plataforma lê Classroom, Calendar e anexos do Drive com a API REST do Google,
 - **Sem `refresh_token` na resposta**: o script já força `prompt=consent`; se persistir, revogue o acesso em <https://myaccount.google.com/permissions> e rode de novo.
 - **`invalid_grant` depois de dias**: token expirou (app em modo Teste) ou foi revogado. A plataforma sinaliza `REAUTH_NEEDED`; gere outro token.
 - **403 na Classroom**: conta sem acesso à Classroom (algumas contas institucionais bloqueiam apps de terceiros).
+
+## Gmail (app interno)
+
+O Gmail usa o mesmo cliente OAuth interno (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`) e o redirect `https://api.ufba.app/oauth/callback/google` já cadastrado. Fica atrás de `GMAIL_ENABLED`.
+
+No Google Cloud Console:
+
+1. **APIs e serviços › Biblioteca**: ative a **Gmail API**.
+2. **Tela de permissão OAuth › Acesso a dados**: declare os escopos `https://www.googleapis.com/auth/gmail.readonly` e `https://www.googleapis.com/auth/gmail.send`.
+3. O app tem de ser **Interno** (Workspace da UFBA); só contas `@ufba.br` conectam.
+
+Os dois escopos são **obrigatórios**: se a pessoa desmarcar um na tela de consentimento, a conexão é recusada e nada é guardado.

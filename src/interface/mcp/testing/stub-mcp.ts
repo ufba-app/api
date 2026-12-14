@@ -23,6 +23,15 @@ export class StubMcpUseCases implements McpUseCases {
   async baixarAnexo() {
     return { link: 'http://localhost/download/x' };
   }
+  async buscarEmails() {
+    return { emails: [], conteudoNaoConfiavel: true };
+  }
+  async verEmail() {
+    return { threadId: 'x', conteudoNaoConfiavel: true, mensagens: [] };
+  }
+  async enviarEmail() {
+    return { status: 'feito', messageId: 'x', threadId: 'x' };
+  }
   async postarForum() {
     return { postado: true };
   }

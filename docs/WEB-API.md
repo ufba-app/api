@@ -90,6 +90,7 @@ ou o AVA ligados à conta: excluir e entrar de novo. O web confirma antes de cha
 - `sigaa.status = locked`: não há senha utilizável nesta sessão, mas existe cópia mestra (passkey). A tela oferece
   "Desbloquear" (um toque). `sigaa.passkey.slots` diz quantas cópias existem.
 - `classroom.available = false`: o servidor não tem Google configurado (esconder o bloco).
+- `gmail`: `{ offered, status, account, health }`. `offered = false` com `GMAIL_ENABLED` desligada (esconder o bloco); ligada e sem conta: `offered: true`, `status: "disconnected"`, `account: null`, `health: null`. Conectado: `status: "connected"`, `account` = e-mail, `health` da saúde da conexão; conta que o Google recusou vira `reconnect_required` com `health.action = "reconnect"`.
 - `siasb.offered`: o SIASB é oferecido (a pessoa confirmou a importação da vida acadêmica, que grava a matrícula, e o SIASB lista ao menos um curso
   dela). Quem já tem conexão só precisa da matrícula importada, sem consultar o SIASB: se a importação for apagada
   (`DELETE /me/academic`), `offered` vira `false` e o `status` não muda. Falha ao consultar vale `false`, nunca derruba o `/me`.
@@ -285,6 +286,21 @@ DELETE /connections/classroom/{email}   → 204
 - `start` redireciona para o Google; ao voltar, a API redireciona para
   `{WEB}/connections?connected=classroom` ou `{WEB}/connections?error=<code>&message=<texto>`.
 - `app=ufba`: conta `@ufba.br`. `app=guest`: gmail pessoal (app em teste, só usuários cadastrados).
+
+### Gmail (uma conta por pessoa, só `@ufba.br`)
+
+```
+GET /connections/gmail/start   (navegação de página inteira, não fetch)
+DELETE /connections/gmail      → 204
+```
+
+- `start` redireciona para o Google (app interno, escopos `gmail.readonly` e `gmail.send`, ambos obrigatórios); a volta é o
+  `/oauth/callback/google` já cadastrado. Ao fim, a API redireciona para `{WEB}/connections?connected=gmail` ou
+  `{WEB}/connections?error=<code>&message=<texto>`. A conta tem de ser a do login da pessoa; faltando um escopo, domínio errado
+  ou e-mail diferente, nada é guardado.
+- Atrás de `GMAIL_ENABLED` (desligada por padrão): desligada, `start` e `DELETE` respondem `503` e `me.connections.gmail.offered = false`.
+- Saúde: `reconnect_required` com `health.reason = token_revoked`, `action = reconnect`; falha de leitura vira `source_unavailable`.
+- Na tela de autorizar, `gmail` entra em `sources` só com a flag ligada.
 
 ## 5.1 Vida acadêmica (histórico lido pela IA e grade do curso)
 

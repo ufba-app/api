@@ -1,4 +1,4 @@
-import type { ClassroomLinkPort } from '../oauth/oauth-ports';
+import type { ClassroomLinkPort, GmailLinkPort } from '../oauth/oauth-ports';
 import type { SigaaMasterSlotRepository, SourceAccountRecord, SourceAccountRepository } from '../ports/repositories';
 import type { SiasbLink } from '../siasb/siasb-link';
 import { CofreSigaa, CredencialSigaaInvalidaError } from '../sigaa/cofre-sigaa';
@@ -29,7 +29,13 @@ export class ConnectionStatus {
     private readonly offerTimeoutMs: number = 2500,
     /** Saúde gravada das leituras (`source_health`); sem ele, nenhuma conta tem registro (vira `unknown`). */
     private readonly healthRepo?: SourceHealthRepository,
+    /** Única fonte da flag `GMAIL_ENABLED`; ausente = desligado. */
+    private readonly gmail?: GmailLinkPort,
   ) {}
+
+  private gmailOn(): boolean {
+    return this.gmail?.enabled() === true;
+  }
 
   private async healthRows(userId: string): Promise<SourceHealthRow[]> {
     try {
@@ -106,12 +112,14 @@ export class ConnectionStatus {
     if (source === 'sigaa') return (await this.cofre.cofre(userId)) !== null;
     if (source === 'moodle') return (await this.accountsOf(userId, 'MOODLE')).length > 0;
     if (source === 'classroom') return (await this.accountsOf(userId, 'CLASSROOM')).length > 0;
+    if (source === 'gmail') return this.gmailOn() && (await this.accountsOf(userId, 'GMAIL')).length > 0;
     if (source === 'siasb') return (await this.siasbLink.status(userId)).state !== 'disconnected';
     return false;
   }
 
   /** A fonte é oferecida a esta pessoa? Só o SIASB é restrito (matrícula de clínica); as demais são abertas a todos. */
   async hasAccess(userId: string, source: string): Promise<boolean> {
+    if (source === 'gmail') return this.gmailOn();
     if (source !== 'siasb') return true;
     return (await this.siasbOf(userId)).offered;
   }
@@ -132,19 +140,22 @@ export class ConnectionStatus {
   }
 
   /** Contas com token guardado (as sem token não servem para ler). */
-  async accountsOf(userId: string, provider: 'MOODLE' | 'CLASSROOM'): Promise<SourceAccountRecord[]> {
+  async accountsOf(userId: string, provider: 'MOODLE' | 'CLASSROOM' | 'GMAIL'): Promise<SourceAccountRecord[]> {
     return (await this.accounts.findByUserAndProvider(userId, provider)).filter((a) => a.secret !== null);
   }
 
   async connections(p: WebPrincipal): Promise<Me['connections']> {
-    const [sigaa, moodle, classroom, siasb, rows] = await Promise.all([
+    const gmailOn = this.gmailOn();
+    const [sigaa, moodle, classroom, siasb, rows, gmailAccounts] = await Promise.all([
       this.sigaa(p),
       this.accountsOf(p.userId, 'MOODLE'),
       this.accountsOf(p.userId, 'CLASSROOM'),
       this.siasbDetail(p.userId),
       this.healthRows(p.userId),
+      gmailOn ? this.accountsOf(p.userId, 'GMAIL') : Promise.resolve([]),
     ]);
     const m = moodle[0];
+    const g = gmailAccounts[0];
     return {
       sigaa: { ...sigaa, health: sigaaHealth(sigaa.status, sigaa.login ? findRecord(rows, 'SIGAA', `sigaa:${sigaa.login}`) : undefined) },
       siasb: {
@@ -164,6 +175,14 @@ export class ConnectionStatus {
             health: accountHealth('AVA', accountStatus(m), findRecord(rows, 'MOODLE', m.accountKey)),
           }
         : { status: 'disconnected', account: null, health: null },
+      gmail: g
+        ? {
+            offered: true,
+            status: accountStatus(g),
+            account: g.accountKey,
+            health: accountHealth('Gmail', accountStatus(g), findRecord(rows, 'GMAIL', g.accountKey)),
+          }
+        : { offered: gmailOn, status: 'disconnected', account: null, health: null },
       classroom: {
         available: this.classroom.enabled(),
         apps: this.classroom.apps().map(fromApp),
@@ -178,11 +197,12 @@ export class ConnectionStatus {
 
   /** Resumo por fonte para a tela de autorização. */
   async sources(p: WebPrincipal): Promise<NonNullable<RequestInfo['sources']>> {
-    const [sigaa, moodle, classroom, siasb] = await Promise.all([
+    const [sigaa, moodle, classroom, siasb, gmail] = await Promise.all([
       this.sigaa(p),
       this.accountsOf(p.userId, 'MOODLE'),
       this.accountsOf(p.userId, 'CLASSROOM'),
       this.siasbOf(p.userId),
+      this.gmailOn() ? this.accountsOf(p.userId, 'GMAIL') : Promise.resolve([]),
     ]);
     const agg = (list: SourceAccountRecord[]) =>
       list.length === 0 ? 'disconnected' : list.some((a) => a.status === 'OK') ? 'connected' : 'reconnect_required';
@@ -191,6 +211,7 @@ export class ConnectionStatus {
       { source: 'moodle', status: agg(moodle) },
     ];
     if (this.classroom.enabled()) out.push({ source: 'classroom', status: agg(classroom) });
+    if (this.gmailOn()) out.push({ source: 'gmail', status: agg(gmail) });
     // O SIASB só aparece para quem tem acesso a ele (oferta ou conexão); os demais nem sabem que existe.
     if (siasb.offered || siasb.status !== 'disconnected') out.push({ source: 'siasb', status: siasb.status });
     return out;

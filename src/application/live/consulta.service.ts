@@ -42,6 +42,7 @@ const NOMES: Record<Provider, string> = {
   SIASB: 'SIASB',
   CLASSROOM: 'Google Classroom',
   CALENDAR: 'Google Calendar',
+  GMAIL: 'Gmail',
 };
 
 const SIGAA_NAO_CONECTADO = 'SIGAA não conectado neste aplicativo: conecte na tela de autorização do serviço';
