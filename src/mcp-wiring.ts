@@ -66,7 +66,10 @@ import { SigaaLink } from './infrastructure/sources/sigaa/sigaa-link';
 import { MoodleLink } from './infrastructure/sources/moodle/moodle-link';
 import { AuthenticatorsMcpAuth } from './interface/mcp/mcp-auth';
 import { McpUseCasesImpl } from './interface/mcp/mcp-use-cases';
-import { MCP_AUTH, MCP_CLINICA, MCP_MEMORY, MCP_USE_CASES } from './interface/mcp/mcp-ports';
+import { MCP_ACADEMIC, MCP_AUTH, MCP_CLINICA, MCP_MEMORY, MCP_USE_CASES } from './interface/mcp/mcp-ports';
+import { AcademicReader } from './application/academic/academic-reader';
+import { CatalogService } from './application/academic/catalog.service';
+import { AcademicRepository } from './application/ports/academic';
 import { McpClinicaImpl } from './interface/mcp/mcp-clinica';
 import { SiasbCopyReader } from './application/siasb/siasb-copy-reader';
 import { SiasbReader } from './application/siasb/siasb-reader';
@@ -290,6 +293,12 @@ export const mcpProviders: Provider[] = [
       new McpClinicaImpl(reader, link, copyReader, undefined, writer),
     inject: [SiasbReader, SiasbLink, SiasbCopyReader, SiasbWriter],
   },
+  // Perfil, histórico e grade do curso (meu_perfil, meu_progresso…): só lê o que a importação "Vida acadêmica" gravou.
+  {
+    provide: MCP_ACADEMIC,
+    useFactory: (repo: AcademicRepository, catalog: CatalogService) => new AcademicReader(repo, catalog),
+    inject: [AcademicRepository, CatalogService],
+  },
   {
     provide: MCP_AUTH,
     useFactory: (authenticators: Authenticator[], permissions: PermissionsService) =>
@@ -317,6 +326,7 @@ export const mcpExports = [
   MCP_AUTH,
   MCP_MEMORY,
   MCP_CLINICA,
+  MCP_ACADEMIC,
   OAUTH_SERVICE,
   GOOGLE_LINK,
   MOODLE_LINK,
