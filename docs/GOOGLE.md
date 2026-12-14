@@ -53,7 +53,7 @@ A plataforma lê Classroom, Calendar e anexos do Drive com a API REST do Google,
 
 ## Gmail (app interno)
 
-O Gmail usa o mesmo cliente OAuth interno (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`) e o redirect `https://api.ufba.app/oauth/callback/google` já cadastrado. Fica atrás de `GMAIL_ENABLED`.
+O Gmail usa o mesmo cliente OAuth interno (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`) e o redirect `https://api.ufba.app/oauth/callback/google` já cadastrado. Sem esse cliente configurado, o Gmail some.
 
 No Google Cloud Console:
 

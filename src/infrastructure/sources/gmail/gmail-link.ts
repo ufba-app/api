@@ -28,7 +28,6 @@ export class GmailLink implements GmailLinkPort {
     private readonly identity: IdentityService,
     private readonly cfg: {
       client?: GmailClient;
-      enabled?: string;
       dominio?: string;
       fetchFn?: FetchFn;
     } = {
@@ -36,7 +35,6 @@ export class GmailLink implements GmailLinkPort {
         process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
           ? { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET }
           : undefined,
-      enabled: process.env.GMAIL_ENABLED,
       dominio: process.env.GOOGLE_ALLOWED_DOMAIN,
     },
   ) {
@@ -44,7 +42,7 @@ export class GmailLink implements GmailLinkPort {
   }
 
   enabled(): boolean {
-    return this.cfg.enabled === 'true' && !!this.cfg.client;
+    return !!this.cfg.client;
   }
 
   private client() {

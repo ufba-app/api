@@ -30,7 +30,6 @@ function build(
   const conectarConta = jest.fn().mockResolvedValue(undefined);
   const link = new GmailLink({ conectarConta } as never, {
     client: { clientId: 'cid-interno', clientSecret: 'sec' },
-    enabled: 'true',
     fetchFn,
   });
   return { link, conectarConta, calls };
@@ -110,11 +109,9 @@ describe('GmailLink', () => {
     expect(conectarConta).not.toHaveBeenCalled();
   });
 
-  it('enabled() é false sem GMAIL_ENABLED=true ou sem GOOGLE_CLIENT_ID/SECRET', () => {
+  it('enabled() depende só de GOOGLE_CLIENT_ID/SECRET', () => {
     const c = { clientId: 'a', clientSecret: 'b' };
-    expect(new GmailLink({} as never, { client: c, enabled: 'true' }).enabled()).toBe(true);
-    expect(new GmailLink({} as never, { client: c, enabled: 'false' }).enabled()).toBe(false);
-    expect(new GmailLink({} as never, { client: c }).enabled()).toBe(false);
-    expect(new GmailLink({} as never, { enabled: 'true' }).enabled()).toBe(false);
+    expect(new GmailLink({} as never, { client: c }).enabled()).toBe(true);
+    expect(new GmailLink({} as never, {}).enabled()).toBe(false);
   });
 });

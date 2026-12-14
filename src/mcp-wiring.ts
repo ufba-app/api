@@ -114,7 +114,7 @@ export const mcpProviders: Provider[] = [
       audit: GmailSendAuditRepository,
       link: GmailLinkPort,
     ): GmailService | undefined => {
-      // Mesma fonte da verdade da conexão: GMAIL_ENABLED=true e credenciais do app interno.
+      // Mesma fonte da verdade da conexão: credenciais do app interno (GOOGLE_CLIENT_ID/SECRET).
       if (!link.enabled()) return undefined;
       const clientId = process.env.GOOGLE_CLIENT_ID;
       const clientSecret = process.env.GOOGLE_CLIENT_SECRET;

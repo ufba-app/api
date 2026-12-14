@@ -234,7 +234,7 @@ export class ConnectionsController {
     res.redirect(303, await this.web.classroomStart(must(p), app ?? 'ufba', webEnv().publicUrl));
   }
 
-  /** Navegação de página inteira: redireciona para o Google (503 com `GMAIL_ENABLED` desligada). */
+  /** Navegação de página inteira: redireciona para o Google (503 sem Google configurado). */
   @Get('gmail/start')
   @UseGuards(SessionGuard)
   async gmailStart(@Principal() p: WebPrincipal | null, @Res() res: Response) {

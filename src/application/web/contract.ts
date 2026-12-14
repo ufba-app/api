@@ -408,7 +408,7 @@ export const Me = z.object({
       accounts: z.array(z.object({ email: z.string(), status: AccountStatus, health: Health })),
     }),
     gmail: z.object({
-      /** `GMAIL_ENABLED` ligada no servidor; desligada, esconder o bloco. */
+      /** Google configurado no servidor; senão, esconder o bloco. */
       offered: z.boolean(),
       status: z.union([AccountStatus, z.literal("disconnected")]),
       /** E-mail da conta conectada; null se desconectado. */
