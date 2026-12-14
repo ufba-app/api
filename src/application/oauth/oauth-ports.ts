@@ -182,6 +182,15 @@ export interface ClassroomLinkPort {
   handleCallback(app: AppClassroom, userId: string, code: string, callbackUrl: string): Promise<{ email: string }>;
 }
 
+/** Conectar o Gmail (app interno, só @ufba.br, uma conta por pessoa). */
+export interface GmailLinkPort {
+  /** `GMAIL_ENABLED=true` e o cliente do app interno configurado. */
+  enabled(): boolean;
+  startUrl(callbackUrl: string, state: string): Promise<string>;
+  /** Troca o code, exige os dois escopos do Gmail, confere o domínio, faz 1 leitura de teste e guarda o refresh token. */
+  handleCallback(userId: string, code: string, callbackUrl: string): Promise<{ email: string }>;
+}
+
 /**
  * Vínculo com o Moodle pelo launch.php do Moodle Mobile: a pessoa faz o login no PRÓPRIO navegador e o app web captura
  * o link de redirecionamento (`web+ufba://token=...`). Quem implementa é o módulo Moodle.

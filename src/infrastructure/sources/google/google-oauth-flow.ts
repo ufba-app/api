@@ -23,7 +23,7 @@ export async function exchangeCode(
   c: GoogleClient,
   code: string,
   callbackUrl: string,
-): Promise<{ access_token: string; refresh_token?: string }> {
+): Promise<{ access_token: string; refresh_token?: string; scope?: string }> {
   if (!code) throw new GoogleLinkError('O Google não devolveu o código de autorização');
   const res = await (c.fetchFn ?? fetch)(TOKEN_URL, {
     method: 'POST',
@@ -37,9 +37,9 @@ export async function exchangeCode(
     }),
   });
   if (!res.ok) throw new GoogleLinkError(`Falha ao trocar o código no Google (${res.status})`);
-  const tok = (await res.json()) as { access_token?: string; refresh_token?: string };
+  const tok = (await res.json()) as { access_token?: string; refresh_token?: string; scope?: string };
   if (!tok.access_token) throw new GoogleLinkError('O Google não devolveu access token');
-  return { access_token: tok.access_token, refresh_token: tok.refresh_token };
+  return { access_token: tok.access_token, refresh_token: tok.refresh_token, scope: tok.scope };
 }
 
 export async function userInfo(c: GoogleClient, accessToken: string): Promise<UserInfo> {
