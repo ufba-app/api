@@ -4,6 +4,7 @@ import { z } from 'zod/v4';
 import { CONNECT_PROMPT_NAME, CONNECT_PROMPT_TEXT } from '../../application/memory/connect-guide';
 import { memoryInstructionsFor } from '../../application/memory/memory-proxy';
 import { isWebChatClient } from '../../application/memory/connect-guide';
+import { registerAcademicTools } from './academic-tools';
 import { registerClinicaTools } from './clinica-tools';
 import {
   PERMISSAO_AGENDA,
@@ -11,7 +12,7 @@ import {
   registerClinicaAgendaWriteTools,
   registerClinicaProcedimentoWriteTools,
 } from './clinica-write-tools';
-import { McpClinica, McpMemory, McpPrincipal, McpUseCases } from './mcp-ports';
+import { McpAcademic, McpClinica, McpMemory, McpPrincipal, McpUseCases } from './mcp-ports';
 import { run } from './tool-result';
 
 const FONTE = z
@@ -44,6 +45,12 @@ export const ACADEMIC_INSTRUCTIONS =
   'que a pessoa realmente tem, não de suposições. Links do Google Drive/Docs em cursos do Moodle: use `baixar_anexo` ' +
   'com a `ref` que começa com `gdrive1.` (vem em `ver_curso`/`ver_forum`); NÃO abra o link do Drive direto, ele pede ' +
   'login. Sem permissão de escrita concedida ao app, só lê: não altera nada nas fontes.';
+
+/** Só entra nas instruções quando o servidor tem o leitor da vida acadêmica (as ferramentas `meu_*`, `ver_grade`, `ver_componente`). */
+export const PERFIL_INSTRUCTIONS =
+  'Para saber QUEM a pessoa é na UFBA (matrícula, curso, semestre, CR), use `meu_perfil`; para "o que falta", "o que posso cursar" ou ' +
+  '"por que estou bloqueado em uma disciplina", use `meu_progresso` e `ver_componente` (`ver_grade` e `meu_historico` para o detalhe). ' +
+  'Elas leem o histórico que a pessoa importou no painel; sem importação, diga a ela para importar em "Vida acadêmica".';
 
 /** Chaves de permissão que registram ferramentas de escrita. Com qualquer uma, as instruções ganham `ESCRITA_INSTRUCTIONS`. */
 const CHAVES_ESCRITA = ['moodle.forum_write', 'moodle.assignment_write', PERMISSAO_AGENDA, PERMISSAO_PROCEDIMENTOS];
@@ -87,9 +94,11 @@ export function buildMcpServer(
   p: McpPrincipal,
   memory?: McpMemory,
   clinica?: McpClinica,
+  academic?: McpAcademic,
 ): McpServer {
   const withMemory = memory?.enabled() === true;
-  const academicas = CHAVES_ESCRITA.some((k) => p.permissions?.has(k)) ? `${ACADEMIC_INSTRUCTIONS} ${ESCRITA_INSTRUCTIONS}` : ACADEMIC_INSTRUCTIONS;
+  const base = academic ? `${ACADEMIC_INSTRUCTIONS} ${PERFIL_INSTRUCTIONS}` : ACADEMIC_INSTRUCTIONS;
+  const academicas = CHAVES_ESCRITA.some((k) => p.permissions?.has(k)) ? `${base} ${ESCRITA_INSTRUCTIONS}` : base;
   const server = new McpServer(
     { name: 'platform', title: 'UFBA: vida acadêmica', version: '0.1.0' },
     { instructions: withMemory ? `${academicas}
@@ -276,6 +285,8 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
 
   // Escrita: entrega de tarefa do Moodle, só com a permissão `moodle.assignment_write` (ver docs/MCP.md).
   registerPermissionedTool(p, 'moodle.assignment_write', () => registerEntregaTools(server, uc, p));
+
+  if (academic) registerAcademicTools(server, academic, p);
 
   if (p.siasb && clinica) {
     registerClinicaTools(server, clinica, p);

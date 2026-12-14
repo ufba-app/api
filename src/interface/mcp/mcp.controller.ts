@@ -5,7 +5,18 @@ import { buildMcpServer } from './mcp-tools';
 import { McpClientTracker } from './client-tracker';
 import { baseUrl } from './oauth/base-url';
 import { resolveSiasbFlag } from './clinica-tools';
-import { MCP_AUTH, MCP_CLINICA, MCP_MEMORY, MCP_USE_CASES, McpAuth, McpClinica, McpMemory, McpUseCases } from './mcp-ports';
+import {
+  MCP_ACADEMIC,
+  MCP_AUTH,
+  MCP_CLINICA,
+  MCP_MEMORY,
+  MCP_USE_CASES,
+  McpAcademic,
+  McpAuth,
+  McpClinica,
+  McpMemory,
+  McpUseCases,
+} from './mcp-ports';
 
 function rpcError(res: Response, status: number, code: number, message: string): void {
   res.status(status).json({ jsonrpc: '2.0', error: { code, message }, id: null });
@@ -22,6 +33,7 @@ export class McpController {
     @Inject(MCP_AUTH) private readonly auth: McpAuth,
     @Optional() @Inject(MCP_MEMORY) private readonly memory?: McpMemory,
     @Optional() @Inject(MCP_CLINICA) private readonly clinica?: McpClinica,
+    @Optional() @Inject(MCP_ACADEMIC) private readonly academic?: McpAcademic,
   ) {}
 
   @Post()
@@ -43,6 +55,7 @@ export class McpController {
       { ...principal, baseUrl: baseUrl(req), siasb, ...(clientName ? { clientName } : {}) },
       this.memory,
       this.clinica,
+      this.academic,
     );
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

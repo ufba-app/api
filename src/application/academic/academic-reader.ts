@@ -61,6 +61,7 @@ export interface GradeResult {
 }
 
 export interface ComponentResult {
+  importedAt: Date | null;
   component: CatalogComponent;
   unlocks: { code: string; name: string }[];
   /** A situação da pessoa neste componente; nulo se o cálculo do progresso não o trouxe. */
@@ -141,7 +142,7 @@ export class AcademicReader {
 
   /** Um componente da grade: o que ele libera e a situação da pessoa nele. */
   async component(userId: string, code: string): Promise<ComponentResult> {
-    const { transcript } = await this.stored(userId);
+    const { transcript, importedAt } = await this.stored(userId);
     const view = await this.curriculum(userId);
     const wanted = code.trim().toUpperCase();
     const component = view.components.find((c) => c.code.toUpperCase() === wanted);
@@ -152,7 +153,7 @@ export class AcademicReader {
       .map((c) => ({ code: c, name: names.get(c)! }));
     const p = this.cross(transcript, view);
     const mine = [...p.required, ...p.electives, ...p.complementary].find((c) => c.code === component.code) ?? null;
-    return { component, unlocks, mine };
+    return { importedAt, component, unlocks, mine };
   }
 
   /** O mesmo cálculo da rota da Trajetória (`AcademicImports.progress`), sem o grafo de arestas. */

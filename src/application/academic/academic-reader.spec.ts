@@ -251,6 +251,7 @@ describe('AcademicReader.component', () => {
     expect(r.unlocks).toEqual([{ code: segundo.code, name: segundo.name }]);
     expect(r.mine).toMatchObject({ code: primeiro.code, state: 'DONE' });
     expect(r.mine?.lastAttempt).not.toBeNull();
+    expect(r.importedAt).toEqual(IMPORTED_AT);
   });
 
   it('código fora da grade: ComponentNotFoundError em pt-BR, citando o código', async () => {
