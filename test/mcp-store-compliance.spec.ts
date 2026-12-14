@@ -12,7 +12,7 @@ import { AesSecretCipher } from '../src/infrastructure/crypto/aes-secret-cipher'
 import { MemoryAdminClient } from '../src/infrastructure/memory/memory-admin.client';
 import { MemoryMcpClient } from '../src/infrastructure/memory/memory-mcp.client';
 import { FakeAiMemory } from '../src/infrastructure/memory/testing/fake-ai-memory';
-import type { McpClinica, McpUseCases } from '../src/interface/mcp/mcp-ports';
+import type { McpAcademic, McpClinica, McpUseCases } from '../src/interface/mcp/mcp-ports';
 import { buildMcpServer } from '../src/interface/mcp/mcp-tools';
 import { InMemoryComputerRepo } from './support/memory-fakes';
 
@@ -81,8 +81,8 @@ describe('exigências da loja do Claude: todas as ferramentas do /mcp', () => {
     const users = new MemoryUsers(admin, new Repo(), new AesSecretCipher(Buffer.alloc(32, 5).toString('base64')));
     const computers = new MemoryComputers(admin, users, new InMemoryComputerRepo(), () => 1);
     const proxy = new MemoryProxy(admin, users, new MemoryMcpClient({ baseUrl: url }), new SeededProjectRegistry(), new OpenMemoryAccess(), computers);
-    // Com SIASB: entram também as clinica_*; sem clientName: entra memory_connect_computer.
-    const server = buildMcpServer({} as McpUseCases, { userId: UID, siasb: true }, proxy, {} as McpClinica);
+    // Com SIASB: entram também as clinica_*; com o leitor acadêmico, as cinco de perfil e grade; sem clientName: entra memory_connect_computer.
+    const server = buildMcpServer({} as McpUseCases, { userId: UID, siasb: true }, proxy, {} as McpClinica, {} as McpAcademic);
     const [a, b] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 'teste', version: '0' });
     await Promise.all([server.connect(a), client.connect(b)]);
@@ -97,9 +97,9 @@ describe('exigências da loja do Claude: todas as ferramentas do /mcp', () => {
     expect(instructions).toContain('memory_status');
   });
 
-  it('o conjunto é o esperado (casa 10 + clinica 7 + memory 20)', () => {
-    expect(tools).toHaveLength(37);
-    expect(new Set(tools.map((t) => t.name)).size).toBe(37);
+  it('o conjunto é o esperado (casa 10 + clinica 7 + acadêmicas 5 + memory 20)', () => {
+    expect(tools).toHaveLength(42);
+    expect(new Set(tools.map((t) => t.name)).size).toBe(42);
   });
 
   it('toda propriedade de todo inputSchema tem type (inclusive aninhadas)', () => {
@@ -117,7 +117,7 @@ describe('exigências da loja do Claude: todas as ferramentas do /mcp', () => {
     }
   });
 
-  it('annotations.title também, nas 35', () => {
+  it('annotations.title também, nas 42', () => {
     for (const t of tools) expect((t.annotations as { title?: string }).title).toBe(t.title);
   });
 
@@ -138,6 +138,7 @@ describe('exigências da loja do Claude: todas as ferramentas do /mcp', () => {
       'listar_contas', 'listar_cursos', 'prazos', 'ver_curso', 'ver_forum', 'ver_topico', 'listar_alunos', 'ver_tarefa', 'ver_aviso', 'baixar_anexo',
       'clinica_situacao', 'clinica_sessoes', 'clinica_prazo_marcacao', 'clinica_pacientes', 'clinica_vagas',
       'clinica_contexto_agendamento', 'clinica_progresso',
+      'meu_perfil', 'meu_historico', 'meu_progresso', 'ver_grade', 'ver_componente',
       'memory_status', 'memory_connect_computer', 'memory_briefing', 'memory_explore', 'memory_handoff_list',
       'memory_message_list', 'memory_query', 'memory_read_page', 'memory_read_session_observations', 'memory_recent',
       'memory_resolve_write_target',

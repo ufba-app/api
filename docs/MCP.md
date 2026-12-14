@@ -39,7 +39,7 @@ No SIGAA, `ver_curso` traz notícias como `tipo: aviso` (só o título; o texto 
 
 **Segredos não passam por ferramentas.** Tokens do Moodle e do Google e a senha do SIGAA entram só pela tela de autorização; nenhuma ferramenta aceita senha ou token.
 
-**Removido (04/11/2026):** `sincronizar`, `listar_itens`, `agenda`, `mudancas`, `perfil`, `historico`, `insights`, `importar_historico`, `ler_anexo` e as rotas REST equivalentes, junto com o motor de sincronização e o histórico. As tabelas do banco continuam no esquema, sem uso.
+**Removido (04/11/2026):** `sincronizar`, `listar_itens`, `agenda`, `mudancas`, `perfil`, `historico`, `insights`, `importar_historico`, `ler_anexo` e as rotas REST equivalentes, junto com o motor de sincronização e o histórico. As tabelas do banco continuam no esquema, sem uso. O perfil e o histórico **voltaram** como `meu_perfil` e `meu_historico`, agora sobre a importação "Vida acadêmica" do painel (seção abaixo), sem leitura ao vivo.
 
 ### Escrita: `postar_forum` (fórum do Moodle)
 
@@ -88,6 +88,23 @@ Erros do link (todos com `{ erro, mensagem }` e os cabeçalhos `no-store`/`no-re
 - 502: o Moodle falhou ao receber; 500 `ERRO`: falha inesperada (mensagem fixa).
 
 Links de upload, uploads guardados e confirmações ficam só em memória: **morrem quando o servidor reinicia** (e não valem entre instâncias); aí é pedir de novo a partir de `preparar_envio_tarefa`.
+
+### Perfil, histórico e grade do curso (vida acadêmica)
+
+Cinco ferramentas somente leitura sobre o que a importação "Vida acadêmica" (`docs/WEB-API.md`, `/me/academic`) já gravou e a **grade do curso** já guardada no catálogo (`docs/specs/2026-11-15-vida-academica.md`). **Não consultam o SIGAA** (0 requisições), não gravam nada e **não pedem permissão do app**. O código é o `AcademicReader` (`src/application/academic/academic-reader.ts`) atrás da porta opcional `MCP_ACADEMIC`; sem a porta, as ferramentas nem aparecem. Desenho: `docs/superpowers/specs/2026-12-14-mcp-perfil-aluno-design.md`.
+
+| Ferramenta | O que faz |
+|---|---|
+| `meu_perfil()` | Matrícula, curso (nome, unidade, campus, grau, modalidade, turno), ingresso, período atual, currículo, prazo de conclusão, CR, IAP e quadro de horas |
+| `meu_historico(periodo?)` | Disciplinas por semestre (código, nome, natureza, carga, nota, situação), obrigatórias pendentes, equivalências e observações. `periodo` (`2023.1`, ou `--` para aproveitamentos) filtra |
+| `meu_progresso(foco?)` | Cruza o histórico com a grade (`buildProgress`, o mesmo cálculo da Trajetória): resumo de horas, percentual, prazos e divergências do currículo antigo. `foco`: `disponiveis`, `bloqueadas`, `atrasadas`, `refazer`, `em_curso` (olham os obrigatórios), `optativas`, `complementares`. **Estimativa** (`estimativa: true`) |
+| `ver_grade(periodo?)` | A grade do curso: totais de horas, prazos e os componentes (sem `periodo`, só os obrigatórios por período) |
+| `ver_componente(codigo)` | Uma disciplina da grade: pré e co-requisito como o SIGAA escreve, equivalências, o que ela libera e a situação da pessoa nela |
+
+- **Sem importação**, as ferramentas respondem erro em pt-BR mandando importar em "Vida acadêmica" no painel (ou confirmar o que foi lido, ou esperar a importação em andamento). **Não** tentam ler ao vivo. Com histórico já gravado, um Atualizar em andamento, esperando confirmação ou falho não derruba a leitura: vale o gravado.
+- **Sem grade guardada** (curso não reconhecido ou grade ainda não importada), `meu_progresso`, `ver_grade` e `ver_componente` dizem que a grade não está disponível e mandam abrir a Trajetória no painel; `meu_perfil` e `meu_historico` seguem funcionando. Nenhuma delas dispara a importação da grade.
+- Toda resposta de dado da pessoa traz `importadoEm` (data da importação, offset da Bahia): é uma foto dela, não o SIGAA de agora.
+- **Privacidade:** a matrícula sai para o cliente MCP (o agente) por `meu_perfil`. O histórico gravado não tem CPF, nome nem nascimento, e o docente nunca faz parte dele.
 
 ### Metadados para a loja e uso sem dizer "UFBA"
 

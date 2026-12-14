@@ -26,6 +26,16 @@ const client = (f: jest.Mock) => new SiasbClient({ fetch: f as unknown as typeof
 const session = () =>
   new SiasbSession({ 'OWEnsino.Modern.Auth': COOKIE_VALUE, [REG_COOKIE]: '1' }, null, false);
 
+/**
+ * Os cookies dos testes têm `expires` fixo em dezembro de 2026, e o cliente descarta cookie vencido comparando com `Date.now()`.
+ * Com o relógio real o teste quebrava no dia em que a data fixa passava; o relógio fica parado antes dela.
+ */
+let relogio: jest.SpyInstance;
+beforeEach(() => {
+  relogio = jest.spyOn(Date, 'now').mockReturnValue(new Date('2026-12-10T12:00:00Z').getTime());
+});
+afterEach(() => relogio.mockRestore());
+
 describe('SiasbClient.login', () => {
   it('manda o corpo certo, junta os cookies e usa o maior Expires', async () => {
     const f = fake(

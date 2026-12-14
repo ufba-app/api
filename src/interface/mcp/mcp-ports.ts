@@ -4,6 +4,7 @@
  * `clinica_sessoes` lê por padrão a cópia da última sincronização do SIASB.
  */
 
+import type { AcademicReader } from '../../application/academic/academic-reader';
 import type {
   BookingDeadline,
   DisciplineSituation,
@@ -19,6 +20,14 @@ export const MCP_USE_CASES = Symbol('MCP_USE_CASES');
 export const MCP_AUTH = Symbol('MCP_AUTH');
 export const MCP_MEMORY = Symbol('MCP_MEMORY');
 export const MCP_CLINICA = Symbol('MCP_CLINICA');
+export const MCP_ACADEMIC = Symbol('MCP_ACADEMIC');
+
+/**
+ * Perfil, histórico e grade do curso (`meu_perfil`, `meu_historico`, `meu_progresso`, `ver_grade`, `ver_componente`). Opcional:
+ * sem ele o /mcp não oferece essas ferramentas. Lê só o que a importação "Vida acadêmica" já gravou e a grade guardada do
+ * curso; nunca consulta o SIGAA e não precisa de permissão do app.
+ */
+export type McpAcademic = Pick<AcademicReader, 'profile' | 'history' | 'progress' | 'grade' | 'component'>;
 
 /**
  * Clínicas do SIASB (`clinica_*`). Opcional: sem ele o /mcp não oferece essas ferramentas. A leitura é AO VIVO com a
