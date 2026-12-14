@@ -118,6 +118,14 @@ export class OAuthController {
 
   @Get('oauth/callback/google')
   async googleCallback(@Query('code') code: string, @Query('state') state: string, @Req() req: Request, @Res() res: Response) {
+    // Gmail conectado pelo app web (`web.gmail.…`): testar ANTES de `web.`, que é prefixo comum.
+    if (this.connections?.isGmailState(state)) {
+      const session = await this.sessionUserId(req);
+      return res.redirect(
+        303,
+        await this.connections.gmailCallback({ state, code, error: errorParam(req) }, session, baseUrl(req)),
+      );
+    }
     // Classroom @ufba.br conectado pelo app web (state `web.…`, preso à sessão).
     if (this.connections?.isWebState(state)) {
       const session = await this.sessionUserId(req);

@@ -165,6 +165,7 @@ export interface GoogleLinkPort {
 }
 
 export const CLASSROOM_LINK = Symbol('CLASSROOM_LINK');
+export const GMAIL_LINK = Symbol('GMAIL_LINK');
 
 /**
  * Qual app OAuth conecta o Classroom: `ufba` = o app interno do login (contas do domínio, sem limite);

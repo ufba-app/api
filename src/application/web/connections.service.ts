@@ -5,6 +5,7 @@ import {
   LinkError,
   type AppClassroom,
   type ClassroomLinkPort,
+  type GmailLinkPort,
   type MoodleLinkPort,
   type SigaaLinkPort,
   type UserDirectory,
@@ -19,6 +20,7 @@ import type { SiasbLink } from '../siasb/siasb-link';
 import type { SyncOutcome } from '../siasb/siasb-syncer';
 
 const STATE_TTL_MS = 10 * 60 * 1000;
+const GMAIL_STATE_PREFIX = 'web.gmail.';
 const toApp = (a: GuestApp): AppClassroom => (a === 'guest' ? 'convidado' : 'ufba');
 
 /**
@@ -32,6 +34,8 @@ export class ConnectionsService {
   private readonly siasbRate: RateWindow;
   private readonly siasbSyncRate: RateWindow;
   private readonly classroomStates = new Map<string, { userId: string; app: AppClassroom; expiresAt: number }>();
+  /** `state` do Gmail (`web.gmail.<random>`): mesmo desenho do Classroom, num mapa próprio. */
+  private readonly gmailStates = new Map<string, { userId: string; expiresAt: number }>();
 
   constructor(
     private readonly users: UserDirectory,
@@ -52,6 +56,8 @@ export class ConnectionsService {
     private readonly onSiasbConnected: (userId: string) => Promise<void> = async () => undefined,
     /** "Sincronizar agora": uma sincronização da pessoa e o resultado dela. */
     private readonly runSiasbSync: (userId: string) => Promise<SyncOutcome> = async () => 'OK',
+    /** Ausente = Gmail desligado. */
+    private readonly gmail?: GmailLinkPort,
   ) {
     // Premissa: a API roda em UMA instância (como o RateWindow do resto da casa).
     this.keyRate = new RateWindow(10, 60 * 60_000, this.now);
@@ -239,14 +245,83 @@ export class ConnectionsService {
     for (const a of contas) await this.accounts.delete(a.id);
   }
 
+  // ---- Gmail ----
+
+  /** URL do Google para conectar o Gmail; `callbackBase` = URL pública da API. Desligado: 503. */
+  async gmailStart(p: WebPrincipal, callbackBase: string): Promise<string> {
+    if (!this.gmail || !this.gmail.enabled()) {
+      throw new ApiError(503, 'not_supported', 'A conexão com o Gmail não está disponível neste servidor.');
+    }
+    this.pruneStates();
+    const state = `${GMAIL_STATE_PREFIX}${randomToken()}`;
+    this.gmailStates.set(state, { userId: p.userId, expiresAt: this.now() + STATE_TTL_MS });
+    return this.gmail.startUrl(googleCallback(callbackBase), state);
+  }
+
+  isGmailState(state: unknown): state is string {
+    return typeof state === 'string' && state.startsWith(GMAIL_STATE_PREFIX);
+  }
+
+  /** Volta do Google (Gmail). Mesmas regras do Classroom: `state` de uso único, da mesma pessoa e da mesma sessão. */
+  async gmailCallback(
+    q: { state: string; code?: string; error?: string },
+    sessionUserId: string | null | undefined,
+    callbackBase: string,
+  ): Promise<string> {
+    const back = (params: Record<string, string>) =>
+      `${this.cfg.webOrigin.replace(/\/+$/, '')}/connections?${new URLSearchParams(params).toString()}`;
+    this.pruneStates();
+    const st = this.gmailStates.get(q.state);
+    this.gmailStates.delete(q.state);
+    if (!st || !sessionUserId || st.userId !== sessionUserId || !this.gmail) {
+      return back({ error: 'invalid_request', message: 'O pedido de conexão expirou. Tente de novo.' });
+    }
+    if (q.error || !q.code) {
+      return back({ error: 'access_denied', message: 'Conexão com o Gmail cancelada na tela do Google.' });
+    }
+    try {
+      const { email } = await this.gmail.handleCallback(st.userId, q.code, googleCallback(callbackBase));
+      const profile = await this.users.findProfile(st.userId);
+      const login = profile?.email?.toLowerCase();
+      const escolhida = email.toLowerCase();
+      const mine = await this.accounts.findByUserAndProvider(st.userId, 'GMAIL');
+      if (!login || login !== escolhida) {
+        // O link já guardou a conta: desfaz, nada fica.
+        for (const a of mine.filter((a) => a.accountKey.toLowerCase() === escolhida)) await this.accounts.delete(a.id);
+        return back({
+          error: 'source_account_not_owned',
+          message: `Use o Gmail do seu login${login ? ` (${login})` : ''}. A conta escolhida no Google é outra.`,
+        });
+      }
+      // Uma conta por pessoa: reconectar substitui.
+      for (const a of mine.filter((a) => a.accountKey.toLowerCase() !== login)) await this.accounts.delete(a.id);
+      return back({ connected: 'gmail' });
+    } catch (e) {
+      // Só mensagens fixas do próprio link (LinkError/GoogleLinkError); qualquer outro erro vira texto genérico.
+      const msg =
+        e instanceof LinkError || (e instanceof Error && e.name === 'GoogleLinkError') ? e.message : 'Falha ao conectar o Gmail.';
+      return back({ error: 'source_unavailable', message: msg });
+    }
+  }
+
+  async disconnectGmail(p: WebPrincipal): Promise<void> {
+    for (const a of await this.accounts.findByUserAndProvider(p.userId, 'GMAIL')) await this.accounts.delete(a.id);
+    // Apaga também as permissões gmail.* (PermissionsService.sourceDisconnected → deleteBySource(userId, 'gmail')).
+    await this.onSourceDisconnected(p.userId, 'gmail');
+  }
+
   private pruneStates(): void {
     const t = this.now();
     for (const [k, v] of this.classroomStates) if (v.expiresAt <= t) this.classroomStates.delete(k);
+    for (const [k, v] of this.gmailStates) if (v.expiresAt <= t) this.gmailStates.delete(k);
   }
 }
 
 function classroomCallback(base: string, app: AppClassroom): string {
   return `${base.replace(/\/+$/, '')}/oauth/callback/${app === 'ufba' ? 'google' : 'classroom'}`;
 }
+
+/** Redirect do app interno do Google (o mesmo do login e do Classroom @ufba.br). */
+const googleCallback = (base: string): string => classroomCallback(base, 'ufba');
 
 const tooMany = () => new ApiError(429, 'too_many_attempts', 'Muitas tentativas. Aguarde um pouco e tente de novo.');

@@ -352,6 +352,24 @@ export const ROUTES: Route[] = [
     params: { email: z.string() },
     ok: [204, null],
   },
+  {
+    id: "startGmail",
+    method: "get",
+    path: "/connections/gmail/start",
+    tag: "connections",
+    auth: "session",
+    summary: "Navegação de página inteira: redireciona para o Google (503 com o Gmail desligado)",
+    ok: [303, "redirect"],
+  },
+  {
+    id: "disconnectGmail",
+    method: "delete",
+    path: "/connections/gmail",
+    tag: "connections",
+    auth: "session",
+    summary: "Desconectar o Gmail (apaga as permissões gmail.*)",
+    ok: [204, null],
+  },
   // autorização de clientes
   {
     id: "getAuthorizationRequest",

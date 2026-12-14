@@ -4861,6 +4861,78 @@
         }
       }
     },
+    "/connections/gmail/start": {
+      "get": {
+        "operationId": "startGmail",
+        "summary": "Navegação de página inteira: redireciona para o Google (503 com o Gmail desligado)",
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Redireciona (Location)"
+          },
+          "default": {
+            "description": "Erro `{ error, message }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connections/gmail": {
+      "delete": {
+        "operationId": "disconnectGmail",
+        "summary": "Desconectar o Gmail (apaga as permissões gmail.*)",
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "description": "Força preflight (CSRF)."
+            },
+            "required": true,
+            "name": "X-UFBA",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "OK"
+          },
+          "default": {
+            "description": "Erro `{ error, message }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/authorize/requests/{id}": {
       "get": {
         "operationId": "getAuthorizationRequest",
