@@ -100,6 +100,14 @@ describe('ferramentas acadêmicas: registro', () => {
     }
   });
 
+  it('a descrição de meu_historico avisa que natureza vem vazia em reprovação e trancamento e manda usar ver_componente', async () => {
+    const { tools } = await (await connect(fakeAcademic())).listTools();
+    const d = tools.find((t) => t.name === 'meu_historico')!.description!;
+    expect(d).toContain('reprovação');
+    expect(d).toContain('trancamento');
+    expect(d).toContain('ver_componente');
+  });
+
   it('as instruções do servidor citam meu_perfil e meu_progresso', async () => {
     const client = await connect(fakeAcademic());
     expect(client.getInstructions()).toContain('meu_perfil');
@@ -117,6 +125,10 @@ describe('ferramentas acadêmicas: repasse ao leitor', () => {
     await client.callTool({ name: 'ver_componente', arguments: { codigo: 'FISD36' } });
     expect(a.profile).toHaveBeenCalledWith('u1');
     expect(a.history).toHaveBeenCalledWith('u1', '2023.1');
+    await client.callTool({ name: 'meu_historico', arguments: { periodo: ' 2024.2 ' } });
+    expect(a.history).toHaveBeenLastCalledWith('u1', '2024.2');
+    await client.callTool({ name: 'ver_componente', arguments: { codigo: '  MATA97 ' } });
+    expect(a.component).toHaveBeenLastCalledWith('u1', 'MATA97');
     expect(a.grade).toHaveBeenCalledWith('u1', 3);
     expect(a.component).toHaveBeenCalledWith('u1', 'FISD36');
   });
@@ -124,6 +136,7 @@ describe('ferramentas acadêmicas: repasse ao leitor', () => {
   it('erros de entrada: ver_componente sem codigo e ver_grade com periodo 0', async () => {
     const client = await connect(fakeAcademic());
     expect((await client.callTool({ name: 'ver_componente', arguments: {} })).isError).toBe(true);
+    expect((await client.callTool({ name: 'ver_componente', arguments: { codigo: '   ' } })).isError).toBe(true);
     expect((await client.callTool({ name: 'ver_grade', arguments: { periodo: 0 } })).isError).toBe(true);
   });
 
@@ -199,6 +212,7 @@ describe('ferramentas acadêmicas: formato (leitor real)', () => {
     expect(d.resumo.prazos).toEqual({ minimo: 12, medio: 12, maximo: 18 });
     expect(Object.keys(d.resumo.horas).sort()).toEqual(['complementares', 'obrigatorias', 'optativas', 'total']);
     expect(Object.keys(d.resumo.horas.total).sort()).toEqual(['faltantes', 'feitas', 'fonte', 'necessarias']);
+    expect(d.resumo.horas.total.fonte).toBe('historico');
     expect(d.resumo).toHaveProperty('percentualConcluido');
     expect(d.resumo).toHaveProperty('horasObrigatoriasACursar');
     expect(d.resumo).toHaveProperty('periodoAtual');

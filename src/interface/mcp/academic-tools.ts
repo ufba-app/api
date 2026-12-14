@@ -26,6 +26,9 @@ const SITUACAO = {
   BLOCKED: 'bloqueada',
 } as const;
 
+/** De onde vêm as horas: o quadro do próprio histórico ou a soma dos componentes cumpridos. */
+const FONTE_HORAS = { document: 'historico', estimate: 'estimativa' } as const;
+
 const iso = (d: Date | null) => (d ? toBahiaIso(d) : null);
 
 type Hours = TranscriptContract['hours'];
@@ -35,7 +38,7 @@ const horas = (h: Hours) => {
 };
 
 const horasDaNatureza = (h: Progress['hours']) => {
-  const bloco = (x: Progress['hours']['total']) => ({ necessarias: x.needed, feitas: x.completed, faltantes: x.remaining, fonte: x.source });
+  const bloco = (x: Progress['hours']['total']) => ({ necessarias: x.needed, feitas: x.completed, faltantes: x.remaining, fonte: FONTE_HORAS[x.source] });
   return { obrigatorias: bloco(h.required), optativas: bloco(h.elective), complementares: bloco(h.complementary), total: bloco(h.total) };
 };
 
@@ -137,8 +140,9 @@ export function registerAcademicTools(server: McpServer, academic: McpAcademic, 
       description:
         'O histórico escolar da pessoa: disciplinas por semestre (código, nome, natureza, carga, nota e situação, com as siglas do próprio histórico), ' +
         'obrigatórias pendentes, equivalências e observações. `periodo` (ex.: `2023.1`, ou `--` para aproveitamentos) devolve só esse semestre. ' +
-        'É grande: para "o que me falta", prefira `meu_progresso`. ' + LE_GRAVADO,
-      inputSchema: { periodo: z.string().optional().describe('Semestre a devolver, como `2023.1`; `--` para as linhas sem semestre. Sem ele, todos.') },
+        '`natureza` vem vazia (null) nas linhas de reprovação e trancamento, porque o próprio histórico não a imprime: não leia isso como "optativa"; ' +
+        'para a natureza de uma disciplina, use `ver_componente`. É grande: para "o que me falta", prefira `meu_progresso`. ' + LE_GRAVADO,
+      inputSchema: { periodo: z.string().trim().optional().describe('Semestre a devolver, como `2023.1`; `--` para as linhas sem semestre. Sem ele, todos.') },
     },
     ({ periodo }) =>
       runAcademico(async () => {
@@ -242,7 +246,7 @@ export function registerAcademicTools(server: McpServer, academic: McpAcademic, 
         'Uma disciplina da grade do curso da pessoa, pelo código (ex.: `FISD36`): carga, período, unidade, pré-requisito, co-requisito, equivalências, ' +
         'o que ela libera e a situação da pessoa nela (cumprida, em curso, disponível ou bloqueada, com a última tentativa e os pré-requisitos que faltam). ' +
         'Use para "posso cursar X?", "o que X libera?" e "por que estou bloqueado em X?". ' + LE_GRAVADO,
-      inputSchema: { codigo: z.string().min(1).describe('Código do componente, como `FISD36` (maiúsculas ou minúsculas).') },
+      inputSchema: { codigo: z.string().trim().min(1).describe('Código do componente, como `FISD36` (maiúsculas ou minúsculas).') },
     },
     ({ codigo }) =>
       runAcademico(async () => {

@@ -96,7 +96,7 @@ Cinco ferramentas somente leitura sobre o que a importação "Vida acadêmica" (
 | Ferramenta | O que faz |
 |---|---|
 | `meu_perfil()` | Matrícula, curso (nome, unidade, campus, grau, modalidade, turno), ingresso, período atual, currículo, prazo de conclusão, CR, IAP e quadro de horas |
-| `meu_historico(periodo?)` | Disciplinas por semestre (código, nome, natureza, carga, nota, situação), obrigatórias pendentes, equivalências e observações. `periodo` (`2023.1`, ou `--` para aproveitamentos) filtra |
+| `meu_historico(periodo?)` | Disciplinas por semestre (código, nome, natureza, carga, nota, situação), obrigatórias pendentes, equivalências e observações. `periodo` (`2023.1`, ou `--` para aproveitamentos) filtra. `natureza` vem `null` em reprovação e trancamento: o histórico não a imprime nessas linhas (a natureza da disciplina está em `ver_componente`) |
 | `meu_progresso(foco?)` | Cruza o histórico com a grade (`buildProgress`, o mesmo cálculo da Trajetória): resumo de horas, percentual, prazos e divergências do currículo antigo. `foco`: `disponiveis`, `bloqueadas`, `atrasadas`, `refazer`, `em_curso` (olham os obrigatórios), `optativas`, `complementares`. **Estimativa** (`estimativa: true`) |
 | `ver_grade(periodo?)` | A grade do curso: totais de horas, prazos e os componentes (sem `periodo`, só os obrigatórios por período) |
 | `ver_componente(codigo)` | Uma disciplina da grade: pré e co-requisito como o SIGAA escreve, equivalências, o que ela libera e a situação da pessoa nela |
