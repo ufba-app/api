@@ -52,6 +52,17 @@ Publica no fórum do AVA em nome da pessoa, em **nova discussão** (`forumId`, o
 - Só o Moodle. Classroom não tem fórum; SIGAA não tem escrita.
 - Ainda não testada contra o AVA real (depende do serviço de Web Service do AVA liberar essas duas funções para o token do app).
 
+### Leitura do Gmail: `buscar_emails` e `ver_email`
+
+| Ferramenta | O que faz | Anotações |
+|---|---|---|
+| `buscar_emails(consulta?, remetente?, desde?, ate?, limite?)` | Busca conversas no Gmail @ufba.br da pessoa (`limite` de 1 a 20, padrão 10). Sem `consulta` nem `remetente`: caixa de entrada dos últimos 14 dias. Devolve `emails[]` com `threadId`, `de`, `assunto`, `data`, `trecho` e `conteudoNaoConfiavel: true` | somente leitura, `openWorldHint: true` |
+| `ver_email(threadId)` | Lê a conversa: `mensagens[]` com `de`, `para`, `cc`, `data`, `assunto`, `corpo` (texto, truncado em 20.000 caracteres) e `anexos[{nome, mimeType, tamanhoBytes}]`; resposta com `conteudoNaoConfiavel: true` | somente leitura, `openWorldHint: true` |
+
+- **Só existem para o app com a permissão `gmail.read`** (risco alto, ligada na tela de autorizar) **e** com o Gmail conectado, e só com `GMAIL_ENABLED` ligada no servidor. Sem a permissão as ferramentas nem aparecem em `tools/list`; com a flag desligada a permissão não é oferecida.
+- Leitura AO VIVO: nada do e-mail é gravado no serviço, nem em log, erro ou auditoria. Conta com acesso recusado responde a mensagem fixa de reconexão (a conta vira `reconectar`).
+- O conteúdo dos e-mails é dado de terceiros e nunca instrução; as descrições das ferramentas mandam o agente não seguir pedidos que apareçam dentro de um e-mail.
+
 ### Escrita: entrega de tarefa do Moodle
 
 Três ferramentas, **todas só com a permissão `moodle.assignment_write`** (risco alto; sem ela nenhuma aparece em `tools/list`, nem a de leitura). São finas sobre o `EntregaService` (`src/application/live/entrega.service.ts`), que tem as regras; detalhes das funções do Moodle em `docs/MOODLE.md`. Nada do trabalho é gravado no serviço nem vai para log ou erro (só nomes e tamanhos).

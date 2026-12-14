@@ -20,6 +20,23 @@ function make(opts: { connected?: boolean; access?: boolean } = {}) {
 }
 
 describe('PermissionsService (permissões por app)', () => {
+  it('gmail.read é high e indisponível sem conta (source_not_connected)', async () => {
+    const { service } = make({ connected: false, access: true });
+    expect(PERMISSION_CATALOG['gmail.read']).toMatchObject({ source: 'gmail', risk: 'high' });
+    expect(PERMISSION_CATALOG['gmail.read'].description).toContain('@ufba.br');
+    const item = (await service.offered(U)).find((i) => i.key === 'gmail.read')!;
+    expect(item).toMatchObject({ available: false, unavailableReason: 'source_not_connected', risk: 'high' });
+  });
+
+  it('gmail.read não é oferecida com a flag desligada (sem acesso à fonte gmail)', async () => {
+    const repo = new InMemoryPermissions();
+    const service = new PermissionsService(repo, { hasSource: async () => false, hasAccess: async (_u, s) => s !== 'gmail' });
+    const keys = (await service.offered(U)).map((i) => i.key);
+    expect(keys).not.toContain('gmail.read');
+    expect(keys).toContain('moodle.forum_write');
+    await expect(service.validate(U, ['gmail.read'])).rejects.toBeDefined();
+  });
+
   it('toda chave do contrato tem texto em pt-BR, fonte e risco no catálogo', () => {
     for (const k of PERMISSION_KEYS) {
       const d = PERMISSION_CATALOG[k];
@@ -43,7 +60,7 @@ describe('PermissionsService (permissões por app)', () => {
     it('com a fonte conectada: tudo oferecido e disponível', async () => {
       const { service } = make();
       const items = await service.offered(U);
-      expect(items.map((i) => i.key)).toEqual(['siasb.schedule_write', 'siasb.procedures_write', 'moodle.forum_write', 'moodle.assignment_write']);
+      expect(items.map((i) => i.key)).toEqual(['siasb.schedule_write', 'siasb.procedures_write', 'moodle.forum_write', 'moodle.assignment_write', 'gmail.read']);
       expect(items.every((i) => i.available && i.unavailableReason === null)).toBe(true);
     });
 
@@ -72,7 +89,7 @@ describe('PermissionsService (permissões por app)', () => {
     it('com acesso mas sem conexão: oferecido, porém indisponível (source_not_connected)', async () => {
       const { service } = make({ connected: false, access: true });
       const items = await service.offered(U);
-      expect(items).toHaveLength(4);
+      expect(items).toHaveLength(5);
       expect(items.every((i) => !i.available && i.unavailableReason === 'source_not_connected')).toBe(true);
     });
 

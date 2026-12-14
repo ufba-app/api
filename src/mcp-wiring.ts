@@ -63,6 +63,10 @@ import { SiasbAlerts } from './application/siasb/siasb-alerts';
 import { SiasbCopyRepository } from './application/ports/siasb-copy';
 import { AesSecretCipher } from './infrastructure/crypto/aes-secret-cipher';
 import { ClassroomLink } from './infrastructure/sources/classroom/classroom-link';
+import { GmailService } from './application/gmail/gmail.service';
+import { SourceHealthRecorder } from './application/live/source-health-recorder';
+import { GmailClient } from './infrastructure/sources/gmail/gmail-client';
+import { GoogleAuth } from './infrastructure/sources/google/google-http';
 import { GmailLink } from './infrastructure/sources/gmail/gmail-link';
 import { GoogleOAuthLink } from './infrastructure/sources/google/google-oauth-link';
 import { SigaaLink } from './infrastructure/sources/sigaa/sigaa-link';
@@ -90,8 +94,25 @@ export const mcpProviders: Provider[] = [
   // Ferramentas MCP: leitura ao vivo nas fontes + links de download.
   {
     provide: MCP_USE_CASES,
-    useFactory: (consulta: ConsultaService, downloads: DownloadLinks, entrega: EntregaService) => new McpUseCasesImpl(consulta, downloads, entrega),
-    inject: [ConsultaService, DownloadLinks, EntregaService],
+    useFactory: (consulta: ConsultaService, downloads: DownloadLinks, entrega: EntregaService, gmail: GmailService | undefined) =>
+      new McpUseCasesImpl(consulta, downloads, entrega, gmail),
+    inject: [ConsultaService, DownloadLinks, EntregaService, GmailService],
+  },
+  // Gmail ao vivo (app interno: GOOGLE_CLIENT_ID/SECRET). Sem as credenciais não existe (undefined) e o app sobe igual.
+  {
+    provide: GmailService,
+    useFactory: (
+      consulta: ConsultaService,
+      accounts: SourceAccountRepository,
+      cipher: SecretCipher,
+      saude: SourceHealthRecorder,
+    ): GmailService | undefined => {
+      const clientId = process.env.GOOGLE_CLIENT_ID;
+      const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+      if (!clientId || !clientSecret) return undefined;
+      return new GmailService(new GmailClient(new GoogleAuth({ clientId, clientSecret })), consulta, accounts, cipher, saude);
+    },
+    inject: [ConsultaService, SourceAccountRepository, SecretCipher, SourceHealthRecorder],
   },
 
   // Clientes OAuth: registro dinâmico (banco) e documento de metadados (client_id = URL https), com a lista de

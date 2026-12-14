@@ -756,7 +756,8 @@
                     "siasb.schedule_write",
                     "siasb.procedures_write",
                     "moodle.forum_write",
-                    "moodle.assignment_write"
+                    "moodle.assignment_write",
+                    "gmail.read"
                   ]
                 },
                 "source": {
@@ -914,7 +915,8 @@
                     "siasb.schedule_write",
                     "siasb.procedures_write",
                     "moodle.forum_write",
-                    "moodle.assignment_write"
+                    "moodle.assignment_write",
+                    "gmail.read"
                   ]
                 },
                 "source": {
@@ -5279,7 +5281,8 @@
                               "siasb.schedule_write",
                               "siasb.procedures_write",
                               "moodle.forum_write",
-                              "moodle.assignment_write"
+                              "moodle.assignment_write",
+                              "gmail.read"
                             ]
                           },
                           "source": {
@@ -5405,10 +5408,11 @@
                         "siasb.schedule_write",
                         "siasb.procedures_write",
                         "moodle.forum_write",
-                        "moodle.assignment_write"
+                        "moodle.assignment_write",
+                        "gmail.read"
                       ]
                     },
-                    "maxItems": 4
+                    "maxItems": 5
                   }
                 }
               }
@@ -5587,7 +5591,8 @@
                                     "siasb.schedule_write",
                                     "siasb.procedures_write",
                                     "moodle.forum_write",
-                                    "moodle.assignment_write"
+                                    "moodle.assignment_write",
+                                    "gmail.read"
                                   ]
                                 },
                                 "source": {
@@ -5731,7 +5736,8 @@
                 "siasb.schedule_write",
                 "siasb.procedures_write",
                 "moodle.forum_write",
-                "moodle.assignment_write"
+                "moodle.assignment_write",
+                "gmail.read"
               ]
             },
             "required": true,
@@ -8264,7 +8270,8 @@
                               "siasb.schedule_write",
                               "siasb.procedures_write",
                               "moodle.forum_write",
-                              "moodle.assignment_write"
+                              "moodle.assignment_write",
+                              "gmail.read"
                             ]
                           },
                           "source": {
@@ -8352,7 +8359,8 @@
                 "siasb.schedule_write",
                 "siasb.procedures_write",
                 "moodle.forum_write",
-                "moodle.assignment_write"
+                "moodle.assignment_write",
+                "gmail.read"
               ]
             },
             "required": true,

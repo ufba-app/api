@@ -1,12 +1,15 @@
-import { Injectable } from '@nestjs/common';
-import { ConsultaService, EntregaInvalidaError, type Quem } from '../../application/live/consulta.service';
+import { Injectable, Optional } from '@nestjs/common';
+import { ConsultaService, EntregaInvalidaError, FonteNaoConectadaError, type Quem } from '../../application/live/consulta.service';
 import { DownloadLinks } from '../../application/live/download-links';
 import { EntregaService } from '../../application/live/entrega.service';
+import { GmailService } from '../../application/gmail/gmail.service';
 import type { ArquivoParaEnvio } from '../../application/ports/live-source';
 import { isWebChatClient } from '../../application/memory/connect-guide';
 import type { Provider } from '../../application/ports/source-gateway';
 import type {
   BaixarAnexoInput,
+  BuscarEmailsInput,
+  VerEmailInput,
   EnvioTarefaInput,
   Fonte,
   ListarCursosInput,
@@ -83,7 +86,45 @@ export class McpUseCasesImpl implements McpUseCases {
     private readonly consulta: ConsultaService,
     private readonly downloads: DownloadLinks,
     private readonly entrega: EntregaService,
+    /** Ausente quando o servidor não tem credenciais Google: as ferramentas de e-mail respondem mensagem fixa. */
+    @Optional() private readonly gmail?: GmailService,
   ) {}
+
+  async buscarEmails(p: McpPrincipal, i: BuscarEmailsInput) {
+    const emails = await this.gmailService().search(quem(p), {
+      consulta: i.consulta,
+      remetente: i.remetente,
+      desde: i.desde,
+      ate: i.ate,
+      limite: i.limite,
+    });
+    return {
+      emails: emails.map((m) => ({ threadId: m.threadId, de: m.from, assunto: m.subject, data: m.date, trecho: m.snippet })),
+      conteudoNaoConfiavel: true,
+    };
+  }
+
+  async verEmail(p: McpPrincipal, i: VerEmailInput) {
+    const t = await this.gmailService().thread(quem(p), i.threadId);
+    return {
+      threadId: t.threadId,
+      conteudoNaoConfiavel: t.untrusted,
+      mensagens: t.messages.map((m) => ({
+        de: m.from,
+        para: m.to,
+        cc: m.cc,
+        data: m.date,
+        assunto: m.subject,
+        corpo: m.body,
+        anexos: m.attachments.map((a) => ({ nome: a.name, mimeType: a.mimeType, tamanhoBytes: a.sizeBytes })),
+      })),
+    };
+  }
+
+  private gmailService(): GmailService {
+    if (!this.gmail) throw new FonteNaoConectadaError('Gmail não está disponível neste servidor');
+    return this.gmail;
+  }
 
   async prepararEnvioTarefa(p: McpPrincipal, i: PrepararEnvioInput) {
     const preparo = await this.entrega.preparar(quem(p), { conta: i.conta, cursoId: i.cursoId, tarefaId: i.tarefaId });

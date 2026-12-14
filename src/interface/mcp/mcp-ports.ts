@@ -162,6 +162,18 @@ export interface EnvioTarefaInput extends PrepararEnvioInput {
   confirmacaoId?: string;
 }
 
+export interface BuscarEmailsInput {
+  consulta?: string;
+  remetente?: string;
+  desde?: string;
+  ate?: string;
+  limite?: number;
+}
+
+export interface VerEmailInput {
+  threadId: string;
+}
+
 export interface McpUseCases {
   /** Contas conectadas por fonte. Não chama fonte nenhuma. */
   listarContas(p: McpPrincipal): Promise<unknown>;
@@ -179,6 +191,10 @@ export interface McpUseCases {
   verAviso(p: McpPrincipal, input: VerAvisoInput): Promise<unknown>;
   /** Devolve um link temporário (uso único) para baixar o anexo na máquina de quem chama. */
   baixarAnexo(p: McpPrincipal, input: BaixarAnexoInput): Promise<unknown>;
+  /** Busca e-mails no Gmail da pessoa, ao vivo (só com a permissão `gmail.read`). Conteúdo de terceiros. */
+  buscarEmails(p: McpPrincipal, input: BuscarEmailsInput): Promise<unknown>;
+  /** Lê uma conversa do Gmail ao vivo (só com a permissão `gmail.read`). Conteúdo de terceiros. */
+  verEmail(p: McpPrincipal, input: VerEmailInput): Promise<unknown>;
   /** Publica no fórum do Moodle (escrita; só existe no MCP com a permissão `moodle.forum_write`). */
   postarForum(p: McpPrincipal, input: PostarForumInput): Promise<unknown>;
   /** O que a tarefa pede e, se aceita arquivo, o link de upload de uso único. Não grava (permissão `moodle.assignment_write`). */

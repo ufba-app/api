@@ -62,6 +62,13 @@ export const PERMISSION_CATALOG: Record<PermissionKey, PermissionDef> = {
       'Permite que o app entregue trabalhos no AVA em seu nome: enviar o arquivo ou o texto de uma tarefa. O professor passa a ver a entrega, e ela não pode ser desfeita pelo app. Cada envio pede a sua confirmação antes de ser feito.',
     risk: 'high',
   },
+  'gmail.read': {
+    source: 'gmail',
+    title: 'Ler seus e-mails pelo app',
+    description:
+      'Permite que o app leia e busque e-mails na sua caixa @ufba.br. O conteúdo continua na sua caixa de entrada e não é copiado para o serviço. Atenção: e-mails podem conter dados sensíveis, e o app passa a ter acesso a eles enquanto a permissão estiver ligada.',
+    risk: 'high',
+  },
 };
 
 /** O que a pessoa tem em cada fonte: conexão (em qualquer estado, inclusive reconectar) e acesso (a fonte é oferecida a ela). */
