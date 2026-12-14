@@ -1,0 +1,17 @@
+// Auditoria dos envios de e-mail feitos em nome do aluno pelo MCP (`enviar_email`).
+// Só metadados: nunca assunto, destinatário, texto nem id de conversa. Apagada com a pessoa (cascade).
+model GmailSendAudit {
+  id     String @id @default(uuid(7)) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // aplicativo (cliente OAuth) que pediu o envio
+  clientId       String   @map("client_id")
+  at             DateTime
+  recipientCount Int      @map("recipient_count")
+  // sent | error
+  result         String
+
+  @@index([userId, at])
+  @@map("gmail_send_audit")
+}

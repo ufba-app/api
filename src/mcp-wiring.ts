@@ -65,7 +65,9 @@ import { AesSecretCipher } from './infrastructure/crypto/aes-secret-cipher';
 import { ClassroomLink } from './infrastructure/sources/classroom/classroom-link';
 import { GmailService } from './application/gmail/gmail.service';
 import { SourceHealthRecorder } from './application/live/source-health-recorder';
+import { GmailSendAuditRepository } from './application/ports/gmail-send-audit';
 import { GmailClient } from './infrastructure/sources/gmail/gmail-client';
+import { buildRawMessage } from './infrastructure/sources/gmail/mime-build';
 import { GoogleAuth } from './infrastructure/sources/google/google-http';
 import { GmailLink } from './infrastructure/sources/gmail/gmail-link';
 import { GoogleOAuthLink } from './infrastructure/sources/google/google-oauth-link';
@@ -106,6 +108,7 @@ export const mcpProviders: Provider[] = [
       accounts: SourceAccountRepository,
       cipher: SecretCipher,
       saude: SourceHealthRecorder,
+      audit: GmailSendAuditRepository,
       link: GmailLinkPort,
     ): GmailService | undefined => {
       // Mesma fonte da verdade da conexão: GMAIL_ENABLED=true e credenciais do app interno.
@@ -113,9 +116,17 @@ export const mcpProviders: Provider[] = [
       const clientId = process.env.GOOGLE_CLIENT_ID;
       const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
       if (!clientId || !clientSecret) return undefined;
-      return new GmailService(new GmailClient(new GoogleAuth({ clientId, clientSecret })), consulta, accounts, cipher, saude);
+      return new GmailService(
+        new GmailClient(new GoogleAuth({ clientId, clientSecret })),
+        consulta,
+        accounts,
+        cipher,
+        audit,
+        buildRawMessage,
+        saude,
+      );
     },
-    inject: [ConsultaService, SourceAccountRepository, SecretCipher, SourceHealthRecorder, GMAIL_LINK],
+    inject: [ConsultaService, SourceAccountRepository, SecretCipher, SourceHealthRecorder, GmailSendAuditRepository, GMAIL_LINK],
   },
 
   // Clientes OAuth: registro dinâmico (banco) e documento de metadados (client_id = URL https), com a lista de

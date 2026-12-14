@@ -2,7 +2,9 @@ import { Secret } from '../shared/secret';
 import { FonteNaoConectadaError } from '../live/consulta.service';
 import type { ConsultaService } from '../live/consulta.service';
 import { SourceError } from '../ports/source-gateway';
-import type { GmailGateway, MailThread } from '../ports/gmail';
+import type { GmailGateway, MailThread, OutgoingMail } from '../ports/gmail';
+import type { GmailSendAuditRepository } from '../ports/gmail-send-audit';
+import { RateLimited, ResumoInvalidoError } from './send-guard';
 import type { SourceAccountRecord, SourceAccountRepository } from '../ports/repositories';
 import type { SecretCipher } from '../ports/secret-cipher';
 import type { SourceHealthRecorder } from '../live/source-health-recorder';
@@ -11,7 +13,7 @@ import { GmailService } from './gmail.service';
 const quem = { userId: 'u1' };
 const conta = { id: 'acc1', accountKey: 'aluno@ufba.br', secret: { c: 'x' } } as unknown as SourceAccountRecord;
 
-function setup(opts: { semConta?: boolean; erro?: Error; thread?: MailThread } = {}) {
+function setup(opts: { semConta?: boolean; erro?: Error; thread?: MailThread; sendErro?: Error; replyErro?: Error; auditErro?: boolean } = {}) {
   const tokens: string[] = [];
   const gateway = {
     search: jest.fn(async (t: Secret) => {
@@ -24,7 +26,23 @@ function setup(opts: { semConta?: boolean; erro?: Error; thread?: MailThread } =
       if (opts.erro) throw opts.erro;
       return opts.thread ?? { threadId: id, messages: [], untrusted: true as const };
     }),
+    replyContext: jest.fn(async () => {
+      if (opts.replyErro) throw opts.replyErro;
+      return { messageId: '<m1@x>', references: '<m0@x>' };
+    }),
+    send: jest.fn(async () => {
+      if (opts.sendErro) throw opts.sendErro;
+      return { messageId: 'mid1', threadId: 'tid1' };
+    }),
   } as unknown as GmailGateway;
+  const audit = {
+    record: jest.fn(async () => {
+      if (opts.auditErro) throw new Error('db fora SEGREDO');
+    }),
+  } as unknown as GmailSendAuditRepository;
+  const buildRaw = jest.fn((from: string, m: OutgoingMail, reply?: { messageId: string; references: string }) =>
+    Buffer.from(JSON.stringify({ from, m, reply })).toString('base64url'),
+  );
   const consulta = {
     conta: jest.fn(async () => {
       if (opts.semConta) throw new FonteNaoConectadaError('Gmail não conectado');
@@ -34,8 +52,8 @@ function setup(opts: { semConta?: boolean; erro?: Error; thread?: MailThread } =
   const accounts = { setStatus: jest.fn(async () => undefined) } as unknown as SourceAccountRepository;
   const cipher = { decrypt: jest.fn(() => 'RT-DECIFRADO') } as unknown as SecretCipher;
   const saude = { success: jest.fn(async () => undefined), failure: jest.fn(async () => undefined) };
-  const service = new GmailService(gateway, consulta, accounts, cipher, saude as unknown as SourceHealthRecorder);
-  return { service, gateway, consulta, accounts, saude, tokens };
+  const service = new GmailService(gateway, consulta, accounts, cipher, audit, buildRaw, saude as unknown as SourceHealthRecorder);
+  return { service, gateway, consulta, accounts, saude, tokens, audit, buildRaw };
 }
 
 describe('GmailService', () => {
@@ -84,5 +102,142 @@ describe('GmailService', () => {
     const t = await service.thread(quem, 'abc');
     expect(t.untrusted).toBe(true);
     expect(t.threadId).toBe('abc');
+  });
+});
+
+const mail = (over: Partial<OutgoingMail> = {}): OutgoingMail => ({ to: ['Prof@ufba.br'], cc: ['x@gmail.com'], subject: 'Prova SEGREDO-ASSUNTO', text: 'corpo SEGREDO-TEXTO', ...over });
+const quemApp = { userId: 'u1', cliente: { clientId: 'app-1' } };
+
+describe('GmailService envio', () => {
+  it('prepararEnvio devolve o resumo normalizado sem chamar o Google para enviar', async () => {
+    const { service, gateway } = setup();
+    const r = await service.prepararEnvio(quemApp, mail());
+    expect(r).toMatchObject({
+      de: 'aluno@ufba.br',
+      para: ['prof@ufba.br'],
+      cc: ['x@gmail.com'],
+      assunto: 'Prova SEGREDO-ASSUNTO',
+      mensagem: 'corpo SEGREDO-TEXTO',
+      externos: ['x@gmail.com'],
+    });
+    expect(r.resumoId).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(gateway.send).not.toHaveBeenCalled();
+  });
+
+  it('prepararEnvio recusa conteúdo inválido sem tocar na conta nem no Google', async () => {
+    const { service, consulta, gateway } = setup();
+    await expect(service.prepararEnvio(quemApp, mail({ subject: 'a\r\nBcc: v@x.com' }))).rejects.toThrow();
+    expect(consulta.conta).not.toHaveBeenCalled();
+    expect(gateway.send).not.toHaveBeenCalled();
+  });
+
+  it('enviar exige resumo: sem resumo prévio ou com conteúdo diferente nada é enviado', async () => {
+    const { service, gateway } = setup();
+    await expect(service.enviar(quemApp, mail(), 'x'.repeat(43))).rejects.toBeInstanceOf(ResumoInvalidoError);
+    const { resumoId } = await service.prepararEnvio(quemApp, mail());
+    await expect(service.enviar(quemApp, mail({ text: 'outro' }), resumoId)).rejects.toBeInstanceOf(ResumoInvalidoError);
+    expect(gateway.send).not.toHaveBeenCalled();
+  });
+
+  it('enviar manda com a conta conectada como remetente e devolve ids', async () => {
+    const { service, gateway } = setup();
+    const { resumoId } = await service.prepararEnvio(quemApp, mail());
+    const r = await service.enviar(quemApp, mail(), resumoId);
+    expect(r).toEqual({ messageId: 'mid1', threadId: 'tid1' });
+    const [, raw, threadId] = (gateway.send as jest.Mock).mock.calls[0];
+    expect(threadId).toBeUndefined();
+    const built = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'));
+    expect(built.from).toBe('aluno@ufba.br');
+    expect(built.m.to).toEqual(['prof@ufba.br']);
+    expect(built.reply).toBeUndefined();
+    expect(((gateway.send as jest.Mock).mock.calls[0][0] as Secret).reveal()).toBe('RT-DECIFRADO');
+  });
+
+  it('resumoId é de uso único: segundo enviar com o mesmo resumo não envia', async () => {
+    const { service, gateway } = setup();
+    const { resumoId } = await service.prepararEnvio(quemApp, mail());
+    await service.enviar(quemApp, mail(), resumoId);
+    await expect(service.enviar(quemApp, mail(), resumoId)).rejects.toBeInstanceOf(ResumoInvalidoError);
+    expect(gateway.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('enviar grava auditoria sem destinatário nem texto', async () => {
+    const { service, audit } = setup();
+    const { resumoId } = await service.prepararEnvio(quemApp, mail());
+    await service.enviar(quemApp, mail(), resumoId);
+    expect(audit.record).toHaveBeenCalledTimes(1);
+    const e = (audit.record as jest.Mock).mock.calls[0][0];
+    expect(e).toEqual({ userId: 'u1', clientId: 'app-1', at: expect.any(Date), recipientCount: 2, result: 'sent' });
+    expect(JSON.stringify(e)).not.toMatch(/SEGREDO|prof@|gmail\.com/i);
+  });
+
+  it('falha do Google grava auditoria result=error e repassa o erro; sem retry', async () => {
+    const { service, audit, gateway } = setup({ sendErro: new SourceError('UNAVAILABLE', 'Gmail indisponível no momento') });
+    const { resumoId } = await service.prepararEnvio(quemApp, mail());
+    await expect(service.enviar(quemApp, mail(), resumoId)).rejects.toThrow('Gmail indisponível no momento');
+    expect(gateway.send).toHaveBeenCalledTimes(1);
+    expect((audit.record as jest.Mock).mock.calls[0][0]).toMatchObject({ result: 'error', recipientCount: 2 });
+  });
+
+  it('401 no envio marca REAUTH_NEEDED como na leitura', async () => {
+    const { service, accounts } = setup({ sendErro: new SourceError('REAUTH_NEEDED', 'Gmail recusou o acesso') });
+    const { resumoId } = await service.prepararEnvio(quemApp, mail());
+    await expect(service.enviar(quemApp, mail(), resumoId)).rejects.toBeInstanceOf(FonteNaoConectadaError);
+    expect(accounts.setStatus).toHaveBeenCalledWith('acc1', 'REAUTH_NEEDED', 'REAUTH_NEEDED');
+  });
+
+  it('falha ao gravar auditoria não vira falha do envio e não vaza detalhe', async () => {
+    const { service } = setup({ auditErro: true });
+    const { resumoId } = await service.prepararEnvio(quemApp, mail());
+    await expect(service.enviar(quemApp, mail(), resumoId)).resolves.toEqual({ messageId: 'mid1', threadId: 'tid1' });
+  });
+
+  it('11º envio na hora é barrado antes do Google; tentativas com falha do Google contam', async () => {
+    const { service, gateway } = setup({ sendErro: new SourceError('UNAVAILABLE', 'Gmail indisponível no momento') });
+    for (let i = 0; i < 10; i++) {
+      const m = mail({ subject: `Assunto ${i}` });
+      const { resumoId } = await service.prepararEnvio(quemApp, m);
+      await expect(service.enviar(quemApp, m, resumoId)).rejects.toThrow('Gmail indisponível');
+    }
+    const m = mail({ subject: 'Assunto 11' });
+    const { resumoId } = await service.prepararEnvio(quemApp, m);
+    await expect(service.enviar(quemApp, m, resumoId)).rejects.toBeInstanceOf(RateLimited);
+    expect(gateway.send).toHaveBeenCalledTimes(10);
+  });
+
+  it('responderA com thread inexistente falha sem enviar (no resumo e no envio)', async () => {
+    const { service, gateway, audit } = setup({ replyErro: new SourceError('UNSUPPORTED_SCOPE', 'Conversa não encontrada no Gmail') });
+    const m = mail({ replyTo: { threadId: 'nada' } });
+    await expect(service.prepararEnvio(quemApp, m)).rejects.toThrow('Conversa não encontrada');
+    expect(gateway.send).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it('thread sumiu entre o resumo e o envio: nada é enviado e a tentativa é auditada como error', async () => {
+    const ok = setup();
+    const m = mail({ replyTo: { threadId: 'tid1' } });
+    const { resumoId } = await ok.service.prepararEnvio(quemApp, m);
+    (ok.gateway.replyContext as jest.Mock).mockRejectedValueOnce(new SourceError('UNSUPPORTED_SCOPE', 'Conversa não encontrada no Gmail'));
+    await expect(ok.service.enviar(quemApp, m, resumoId)).rejects.toThrow('Conversa não encontrada');
+    expect(ok.gateway.send).not.toHaveBeenCalled();
+    expect((ok.audit.record as jest.Mock).mock.calls[0][0].result).toBe('error');
+  });
+
+  it('resposta envia na mesma conversa com In-Reply-To/References', async () => {
+    const { service, gateway } = setup();
+    const m = mail({ replyTo: { threadId: 'tid1' } });
+    const { resumoId } = await service.prepararEnvio(quemApp, m);
+    await service.enviar(quemApp, m, resumoId);
+    const [, raw, threadId] = (gateway.send as jest.Mock).mock.calls[0];
+    expect(threadId).toBe('tid1');
+    const built = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'));
+    expect(built.reply).toEqual({ messageId: '<m1@x>', references: '<m0@x>' });
+  });
+
+  it('sem cliente OAuth a auditoria usa client_id fixo', async () => {
+    const { service, audit } = setup();
+    const { resumoId } = await service.prepararEnvio(quem, mail());
+    await service.enviar(quem, mail(), resumoId);
+    expect((audit.record as jest.Mock).mock.calls[0][0].clientId).toBe('api-key');
   });
 });

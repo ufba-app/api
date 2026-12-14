@@ -152,3 +152,79 @@ describe('GmailClient.thread', () => {
     await expect(client.thread(RT, 'abc')).rejects.toThrow('Conversa não encontrada no Gmail');
   });
 });
+
+describe('GmailClient.send / replyContext', () => {
+  function sendSetup(opts: { status?: number; threadMsgs?: { headers: { name: string; value: string }[] }[] | null; netFail?: boolean } = {}) {
+    const calls: { url: URL; init?: RequestInit }[] = [];
+    const fetchFn = (async (url: string | URL, init?: RequestInit) => {
+      const u = new URL(String(url));
+      if (u.hostname === 'oauth2.googleapis.com') return new Response(JSON.stringify({ access_token: 'AT' }));
+      calls.push({ url: u, init });
+      if (opts.netFail) throw new Error('rede SEGREDO');
+      if (opts.status) return new Response('{"error":"CORPO-SECRETO"}', { status: opts.status });
+      if (u.pathname.endsWith('/messages/send')) return new Response(JSON.stringify({ id: 'mid1', threadId: 'tid1' }));
+      if (opts.threadMsgs === null) return new Response('{}', { status: 404 });
+      const messages = (opts.threadMsgs ?? [{ headers: [{ name: 'Message-Id', value: '<m1@x>' }, { name: 'References', value: '<m0@x>' }, { name: 'Subject', value: 'Prova' }] }]).map((p) => ({ payload: p }));
+      return new Response(JSON.stringify({ id: 't', messages }));
+    }) as unknown as typeof fetch;
+    return { client: new GmailClient(new GoogleAuth({ clientId: 'app-interno', clientSecret: 's', fetchFn }), fetchFn), calls };
+  }
+
+  it('POST em messages/send com raw e threadId opcional; devolve ids', async () => {
+    const { client, calls } = sendSetup();
+    expect(await client.send(RT, 'UkFX', 'abc')).toEqual({ messageId: 'mid1', threadId: 'tid1' });
+    const c = calls[0];
+    expect(c.url.pathname).toBe('/gmail/v1/users/me/messages/send');
+    expect(c.init?.method).toBe('POST');
+    expect(JSON.parse(String(c.init?.body))).toEqual({ raw: 'UkFX', threadId: 'abc' });
+    await client.send(RT, 'UkFX');
+    expect(JSON.parse(String(calls[1].init?.body))).toEqual({ raw: 'UkFX' });
+  });
+
+  it('threadId inválido é recusado sem chamar o Google', async () => {
+    const { client, calls } = sendSetup();
+    await expect(client.send(RT, 'UkFX', '../x')).rejects.toBeInstanceOf(SourceError);
+    expect(calls).toHaveLength(0);
+  });
+
+  it.each([400, 403, 404, 429, 500, 503])('send %s: mensagem fixa, sem eco, uma única chamada (sem retry)', async (status) => {
+    const { client, calls } = sendSetup({ status });
+    const err = await client.send(RT, 'UkFX').catch((e) => e);
+    expect(err).toBeInstanceOf(SourceError);
+    expect(err.message).toMatch(/Gmail/);
+    expect(err.message).not.toMatch(/SECRETO|RT-|AT\b/);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('send 401 é REAUTH_NEEDED; 403 fala da permissão de envio', async () => {
+    await expect(sendSetup({ status: 401 }).client.send(RT, 'x')).rejects.toMatchObject({ code: 'REAUTH_NEEDED' });
+    await expect(sendSetup({ status: 403 }).client.send(RT, 'x')).rejects.toThrow(/envio/);
+  });
+
+  it('falha de rede no envio: mensagem fixa que manda conferir Enviados', async () => {
+    const { client } = sendSetup({ netFail: true });
+    const err = await client.send(RT, 'x').catch((e) => e);
+    expect(err.message).toMatch(/Enviados/);
+    expect(err.message).not.toMatch(/SEGREDO/);
+  });
+
+  it('replyContext lê a última mensagem em format=metadata com os 3 cabeçalhos', async () => {
+    const { client, calls } = sendSetup({
+      threadMsgs: [
+        { headers: [{ name: 'Message-ID', value: '<old@x>' }] },
+        { headers: [{ name: 'Message-Id', value: '<m1@x>' }, { name: 'References', value: '<m0@x>' }, { name: 'Subject', value: 'Prova' }] },
+      ],
+    });
+    expect(await client.replyContext(RT, 'abc')).toEqual({ messageId: '<m1@x>', references: '<m0@x>', subject: 'Prova' });
+    expect(calls[0].url.pathname).toBe('/gmail/v1/users/me/threads/abc');
+    expect(calls[0].url.searchParams.get('format')).toBe('metadata');
+    expect(calls[0].url.searchParams.getAll('metadataHeaders').sort()).toEqual(['Message-ID', 'References', 'Subject']);
+  });
+
+  it('replyContext: thread inexistente ou sem Message-ID dá erro fixo', async () => {
+    await expect(sendSetup({ threadMsgs: null }).client.replyContext(RT, 'abc')).rejects.toThrow('Conversa não encontrada no Gmail');
+    await expect(sendSetup({ threadMsgs: [{ headers: [{ name: 'Subject', value: 'x' }] }] }).client.replyContext(RT, 'abc')).rejects.toThrow(/Message-ID/);
+    await expect(sendSetup({ threadMsgs: [] }).client.replyContext(RT, 'abc')).rejects.toThrow();
+    await expect(sendSetup().client.replyContext(RT, '../x')).rejects.toThrow();
+  });
+});

@@ -1,4 +1,4 @@
-import type { GmailGateway, MailMessage, MailSearch, MailSummary, MailThread } from '../../../application/ports/gmail';
+import type { GmailGateway, MailMessage, MailSearch, MailSummary, MailThread, ReplyContext } from '../../../application/ports/gmail';
 import type { Secret } from '../../../application/shared/secret';
 import { SourceError } from '../../../application/ports/source-gateway';
 import { GoogleApiError, type FetchFn, type GoogleAuth } from '../google/google-http';
@@ -114,7 +114,36 @@ export class GmailClient implements GmailGateway {
     return { threadId, messages, untrusted: true };
   }
 
-  private async get<T>(refreshToken: Secret, url: URL): Promise<T> {
+  /** Cabeçalhos da ÚLTIMA mensagem da conversa (Message-ID, References, Subject). Conversa inexistente ou sem Message-ID: erro fixo. */
+  async replyContext(token: Secret, threadId: string): Promise<ReplyContext> {
+    if (!ID_OK.test(threadId)) throw new SourceError('UNSUPPORTED_SCOPE', 'Id de conversa do Gmail inválido');
+    const url = new URL(`${BASE}/threads/${threadId}`);
+    url.searchParams.set('format', 'metadata');
+    for (const h of ['Message-ID', 'References', 'Subject']) url.searchParams.append('metadataHeaders', h);
+    const t = await this.get<GmThread>(token, url);
+    const last = t.messages?.[t.messages.length - 1];
+    const messageId = header(last?.payload, 'Message-ID');
+    if (!last || !messageId) throw new SourceError('UNSUPPORTED_SCOPE', 'A conversa não tem Message-ID para responder: nada foi enviado');
+    return { messageId, references: header(last.payload, 'References'), subject: header(last.payload, 'Subject') };
+  }
+
+  /** POST `users/me/messages/send`. Sem retry: se a resposta se perde, a pessoa confere em Enviados em vez de duplicar. */
+  async send(token: Secret, raw: string, threadId?: string): Promise<{ messageId: string; threadId: string }> {
+    if (threadId !== undefined && !ID_OK.test(threadId)) throw new SourceError('UNSUPPORTED_SCOPE', 'Id de conversa do Gmail inválido');
+    const body = JSON.stringify(threadId ? { raw, threadId } : { raw });
+    const r = await this.call<{ id?: string; threadId?: string }>(token, new URL(`${BASE}/messages/send`), 'send', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body,
+    });
+    return { messageId: String(r.id ?? ''), threadId: String(r.threadId ?? threadId ?? '') };
+  }
+
+  private get<T>(refreshToken: Secret, url: URL): Promise<T> {
+    return this.call<T>(refreshToken, url, 'read');
+  }
+
+  private async call<T>(refreshToken: Secret, url: URL, op: 'read' | 'send', init?: RequestInit): Promise<T> {
     let access: Secret;
     try {
       access = await this.auth.accessToken(refreshToken);
@@ -127,11 +156,11 @@ export class GmailClient implements GmailGateway {
     }
     let res: Response;
     try {
-      res = await this.fetchFn(url, { headers: { authorization: `Bearer ${access.reveal()}` } });
+      res = await this.fetchFn(url, { ...init, headers: { ...(init?.headers as Record<string, string>), authorization: `Bearer ${access.reveal()}` } });
     } catch {
-      throw new SourceError('UNAVAILABLE', 'Gmail indisponível no momento');
+      throw op === 'send' ? new SourceError('UNAVAILABLE', ENVIO_INCERTO) : new SourceError('UNAVAILABLE', 'Gmail indisponível no momento');
     }
-    if (!res.ok) throw erroDoGmail(res.status);
+    if (!res.ok) throw op === 'send' ? erroDoEnvio(res.status) : erroDoGmail(res.status);
     return (await res.json()) as T;
   }
 }
@@ -144,4 +173,16 @@ function erroDoGmail(status: number): SourceError {
   if (status === 400) return new SourceError('UNSUPPORTED_SCOPE', 'O Gmail não aceitou essa busca');
   if (status === 429) return new SourceError('UNAVAILABLE', 'O Gmail limitou as consultas: tente de novo em alguns minutos');
   return new SourceError('UNAVAILABLE', 'Gmail indisponível no momento');
+}
+
+const ENVIO_INCERTO = 'Não foi possível confirmar o envio pelo Gmail: confira a pasta Enviados antes de tentar de novo';
+
+/** Mensagens fixas do envio. Em 5xx/rede o e-mail pode ou não ter saído: a mensagem manda conferir Enviados. */
+function erroDoEnvio(status: number): SourceError {
+  if (status === 401) return new SourceError('REAUTH_NEEDED', 'O Gmail recusou o acesso guardado');
+  if (status === 403) return new SourceError('CREDENTIAL_REJECTED', 'O Gmail negou o envio: confira se a permissão de envio foi concedida');
+  if (status === 404) return new SourceError('UNSUPPORTED_SCOPE', 'Conversa não encontrada no Gmail');
+  if (status === 400) return new SourceError('UNSUPPORTED_SCOPE', 'O Gmail não aceitou essa mensagem');
+  if (status === 429) return new SourceError('UNAVAILABLE', 'O Gmail limitou os envios: tente de novo em alguns minutos');
+  return new SourceError('UNAVAILABLE', ENVIO_INCERTO);
 }
