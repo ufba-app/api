@@ -119,8 +119,9 @@ export const mcpProviders: Provider[] = [
       slots: SigaaMasterSlotRepository,
       siasb: SiasbLink,
       health: SourceHealthRepository,
-    ) => new ConnectionStatus(cofre, accounts, classroom, slots, siasb, Date.now, undefined, health),
-    inject: [CofreSigaa, SourceAccountRepository, CLASSROOM_LINK, SigaaMasterSlotRepository, SiasbLink, SourceHealthRepository],
+      gmail: GmailLinkPort,
+    ) => new ConnectionStatus(cofre, accounts, classroom, slots, siasb, Date.now, undefined, health, gmail),
+    inject: [CofreSigaa, SourceAccountRepository, CLASSROOM_LINK, SigaaMasterSlotRepository, SiasbLink, SourceHealthRepository, GMAIL_LINK],
   },
   {
     provide: SigaaPairings,

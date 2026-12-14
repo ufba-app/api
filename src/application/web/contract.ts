@@ -343,7 +343,7 @@ export const AccountStatus = z.enum(["connected", "reconnect_required"]);
 export const GuestApp = z.enum(["ufba", "guest"]);
 export const SourceName = z.enum(["sigaa", "moodle", "classroom"]);
 /** Fontes que a tela de autorizar mostra: as de leitura mais o SIASB (só para quem tem acesso a ele). Não vale em `/sources/{source}`. */
-export const AuthorizeSourceName = z.enum(["sigaa", "moodle", "classroom", "siasb"]);
+export const AuthorizeSourceName = z.enum(["sigaa", "moodle", "classroom", "siasb", "gmail"]);
 
 // ---- sessão ----
 
@@ -406,6 +406,15 @@ export const Me = z.object({
       available: z.boolean(),
       apps: z.array(GuestApp),
       accounts: z.array(z.object({ email: z.string(), status: AccountStatus, health: Health })),
+    }),
+    gmail: z.object({
+      /** `GMAIL_ENABLED` ligada no servidor; desligada, esconder o bloco. */
+      offered: z.boolean(),
+      status: z.union([AccountStatus, z.literal("disconnected")]),
+      /** E-mail da conta conectada; null se desconectado. */
+      account: z.string().nullable(),
+      /** Saúde da conexão; null se desconectado. */
+      health: Health.nullable(),
     }),
     siasb: z.object({
       /** O SIASB (clínicas) é oferecido a esta pessoa: tem matrícula e o SIASB lista o curso dela. */
