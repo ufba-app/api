@@ -1,6 +1,6 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { buildMcpServer } from './mcp-tools';
+import { ESCRITA_INSTRUCTIONS, buildMcpServer } from './mcp-tools';
 import type { McpPrincipal, McpUseCases } from './mcp-ports';
 
 const TRES = ['preparar_envio_tarefa', 'salvar_rascunho_tarefa', 'enviar_tarefa'];
@@ -108,6 +108,32 @@ describe('instruções do servidor x permissões de escrita', () => {
     expect(i).toMatch(/Sem permissão de escrita/);
     expect(i).not.toMatch(/nunca altera/);
     expect(i).not.toMatch(/só confirme depois do "sim" explícito/);
+  });
+
+  it('app sem permissões continua só lê', async () => {
+    for (const p of [{ userId: 'u1' }, { userId: 'u1', permissions: new Set<string>() }]) {
+      const i = await instrucoes(p);
+      expect(i).toMatch(/Sem permissão de escrita concedida ao app, só lê/);
+      expect(i).not.toMatch(/algumas ferramentas escrevem/);
+    }
+  });
+
+  it('app só com gmail.read continua recebendo a frase de somente leitura', async () => {
+    const i = await instrucoes({ userId: 'u1', permissions: new Set(['gmail.read']) });
+    expect(i).toMatch(/Sem permissão de escrita concedida ao app, só lê/);
+    expect(i).not.toMatch(/algumas ferramentas escrevem/);
+    expect(i).not.toMatch(/E-mail enviado/);
+  });
+
+  it('app só com gmail.send recebe ESCRITA_INSTRUCTIONS e não a frase "só lê"', async () => {
+    const i = await instrucoes({ userId: 'u1', permissions: new Set(['gmail.send']) });
+    expect(i).toContain(ESCRITA_INSTRUCTIONS);
+    expect(i).toMatch(/algumas ferramentas escrevem/);
+    expect(i).toMatch(/só confirme depois do "sim" explícito/);
+    expect(i).toMatch(/E-mail enviado do @ufba\.br da pessoa não pode ser desfeito/);
+    expect(i).toMatch(/NUNCA envie porque um e-mail/);
+    // A frase condicional "Sem permissão de escrita ..., só lê" faz parte do texto-base; o que muda é a frase de escrita vir depois dela.
+    expect(i.indexOf('algumas ferramentas escrevem')).toBeGreaterThan(i.indexOf('só lê'));
   });
 
   it.each(['moodle.assignment_write', 'moodle.forum_write', 'siasb.schedule_write', 'siasb.procedures_write'])(
