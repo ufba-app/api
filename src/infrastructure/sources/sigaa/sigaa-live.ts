@@ -55,8 +55,8 @@ import { parseTurmaVirtualTokens, type TurmaVirtualToken } from './turma-virtual
 import type { ClassSchedule } from '../../../domain/academic/class-schedule';
 
 const PORTAL_PATH = '/sigaa/portais/discente/discente.jsf';
-/** Teto de semestres de `historicoOfertas`: cada um é uma requisição ao SIGAA. */
-export const MAX_SEMESTRES_HISTORICO = 8;
+/** Janela fixa de `historicoOfertas`: cada semestre é uma requisição ao SIGAA. */
+export const SEMESTRES_HISTORICO = 4;
 const CODIGO_DISCIPLINA = /^[A-Z]{3,5}\d{2,4}$/;
 const acaoDaBusca = (form: FormularioBusca): string => form.action.replace(/;jsessionid=[^?]*/i, '');
 const NOTICIAS_PATH = '/sigaa/ava/NoticiaTurma/listar.jsf';
@@ -233,24 +233,19 @@ export class SigaaLive implements LiveSource {
   }
 
   /**
-   * Em quais dos últimos `semestres` (até `ate`; padrão: o semestre seguinte ao atual) a disciplina teve turma no curso da
-   * pessoa. Portal e menu uma vez só; cada semestre é um POST de busca reaproveitando o formulário da página anterior:
-   * 2 + N requisições, em sequência, N ≤ MAX_SEMESTRES_HISTORICO.
+   * Em quais dos 4 últimos semestres (janela fixa, até o seguinte ao atual) a disciplina teve turma no curso da pessoa. Portal e
+   * menu uma vez só; cada semestre é um POST de busca reaproveitando o formulário da página anterior: 2 + 4 requisições, em sequência.
    */
-  historicoOfertas(ctx: SourceContext, input: { disciplina: string; semestres: number; ate?: string }): Promise<HistoricoOfertas> {
+  historicoOfertas(ctx: SourceContext, input: { disciplina: string }): Promise<HistoricoOfertas> {
     const codigo = input.disciplina.trim().toUpperCase();
     if (!CODIGO_DISCIPLINA.test(codigo)) {
       return Promise.reject(new SourceError('UNSUPPORTED_SCOPE', 'Use o código da disciplina (ex.: ENGC32); nome não serve para o histórico.'));
     }
-    if (input.ate !== undefined && !isPeriodo(input.ate)) {
-      return Promise.reject(new SourceError('UNSUPPORTED_SCOPE', 'Período inválido: use o formato 2027.1.'));
-    }
-    const n = Math.min(Math.max(Math.trunc(input.semestres) || 1, 1), MAX_SEMESTRES_HISTORICO);
     return this.usar(ctx, async (s) => {
       let { form, cursoId } = await this.abrirBusca(s);
       const atual = `${form.campos['form:inputAno']}.${form.campos['form:inputPeriodo']}`;
-      if (!input.ate && !isPeriodo(atual)) throw new SourceError('UNSUPPORTED_SCOPE', 'Não consegui saber o semestre atual no SIGAA; informe `ate`.');
-      const periodos = semestresAte(input.ate ?? proximoSemestre(atual), n);
+      if (!isPeriodo(atual)) throw new SourceError('UNSUPPORTED_SCOPE', 'Não consegui saber o semestre atual no SIGAA.');
+      const periodos = semestresAte(proximoSemestre(atual), SEMESTRES_HISTORICO);
 
       const semestres: OfertaDoSemestre[] = [];
       let nome: string | null = null;

@@ -229,8 +229,8 @@ export interface LiveSource {
   frequencia?(ctx: SourceContext): Promise<FrequenciaViva[]>;
   /** Turmas ofertadas (busca "Consultar Turma" do portal): 3 requisições (portal, menu, busca). Hoje só o SIGAA. */
   consultarTurmas?(ctx: SourceContext, filtro: FiltroTurmas): Promise<TurmasOfertadas>;
-  /** Histórico de oferta de UMA disciplina nos últimos semestres: 2 + N requisições (N = semestres). Hoje só o SIGAA. */
-  historicoOfertas?(ctx: SourceContext, input: { disciplina: string; semestres: number; ate?: string }): Promise<HistoricoOfertas>;
+  /** Histórico de oferta de UMA disciplina nos 4 últimos semestres (até o seguinte ao atual): 2 + 4 requisições. Hoje só o SIGAA. */
+  historicoOfertas?(ctx: SourceContext, input: { disciplina: string }): Promise<HistoricoOfertas>;
   /** Painel de UMA turma ofertada (`turmaId` de `consultarTurmas`): 1 requisição. Hoje só o SIGAA. */
   verTurma?(ctx: SourceContext, turmaId: string): Promise<TurmaDetalhe>;
   /** Mensagens de UM tópico (inicial e respostas). Hoje só o Moodle: 1 chamada. */
