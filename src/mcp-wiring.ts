@@ -76,6 +76,7 @@ import { MoodleLink } from './infrastructure/sources/moodle/moodle-link';
 import { AuthenticatorsMcpAuth } from './interface/mcp/mcp-auth';
 import { McpUseCasesImpl } from './interface/mcp/mcp-use-cases';
 import { SemestreDaMatriculaService } from './application/calendar/enrollment-term';
+import { OpcoesDeMatriculaService } from './application/academic/enrollment-options';
 import { CalendarLogRepository } from './application/ports/calendar';
 import { MCP_ACADEMIC, MCP_AUTH, MCP_CLINICA, MCP_MEMORY, MCP_USE_CASES } from './interface/mcp/mcp-ports';
 import { AcademicReader } from './application/academic/academic-reader';
@@ -101,9 +102,18 @@ export const mcpProviders: Provider[] = [
   // Ferramentas MCP: leitura ao vivo nas fontes + links de download.
   {
     provide: MCP_USE_CASES,
-    useFactory: (consulta: ConsultaService, downloads: DownloadLinks, entrega: EntregaService, gmail: GmailService | undefined, calendarLogs: CalendarLogRepository) =>
-      new McpUseCasesImpl(consulta, downloads, entrega, gmail, new SemestreDaMatriculaService(calendarLogs)),
-    inject: [ConsultaService, DownloadLinks, EntregaService, GmailService, CalendarLogRepository],
+    useFactory: (
+      consulta: ConsultaService,
+      downloads: DownloadLinks,
+      entrega: EntregaService,
+      gmail: GmailService | undefined,
+      calendarLogs: CalendarLogRepository,
+      academic: AcademicReader,
+    ) => {
+      const semestre = new SemestreDaMatriculaService(calendarLogs);
+      return new McpUseCasesImpl(consulta, downloads, entrega, gmail, semestre, new OpcoesDeMatriculaService(consulta, academic, semestre));
+    },
+    inject: [ConsultaService, DownloadLinks, EntregaService, GmailService, CalendarLogRepository, MCP_ACADEMIC],
   },
   // Gmail ao vivo (app interno: GOOGLE_CLIENT_ID/SECRET). Sem as credenciais não existe (undefined) e o app sobe igual.
   {

@@ -76,6 +76,7 @@ export const FERRAMENTAS = [
   'consultar_turmas',
   'ver_turma',
   'historico_ofertas',
+  'opcoes_de_matricula',
   'baixar_anexo',
 ] as const;
 
@@ -264,6 +265,25 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
       },
     },
     (args) => run(() => uc.consultarTurmas(p, args)),
+  );
+
+  server.registerTool(
+    'opcoes_de_matricula',
+    {
+      title: 'Opções de matrícula',
+      annotations: { title: 'Opções de matrícula', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      description:
+        'As turmas que a pessoa PODE cursar no semestre da matrícula (decidido pelo calendário acadêmico; sem parâmetro de ' +
+        'período), do curso dela, separadas por natureza: `obrigatorias` (com o semestre sugerido; as atrasadas primeiro), ' +
+        '`optativas`, `complementares` e `livres` (ofertadas ao curso mas fora da estrutura dele). Cada opção traz as turmas ' +
+        'com horário (blocos de dia e hora) e vagas. `indisponiveis` lista o que está ofertado mas ela não pode (bloqueada por ' +
+        'pré-requisito, com o que falta, ou já em curso); `jaCumpridas` só conta. `horasQueFaltam` por natureza ajuda a pesar ' +
+        'as escolhas. Use ANTES de montar uma grade ou quando perguntarem o que dá para pegar. Se `ofertaPublicada` for false, ' +
+        'diga à pessoa que ainda não há oferta. A situação vem do histórico que a pessoa importou em "Vida acadêmica" (uma foto, ' +
+        'não o SIGAA de agora); sem importação, nada é verificado e `avisos` diz isso. Só SIGAA. ' + AO_VIVO,
+      inputSchema: { conta: CONTA },
+    },
+    (args) => run(() => uc.opcoesDeMatricula(p, args)),
   );
 
   server.registerTool(

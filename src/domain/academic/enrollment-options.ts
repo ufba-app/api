@@ -1,0 +1,106 @@
+import type { ComponentProgress } from './progress';
+
+/** Natureza vista pelo aluno. `livre` = ofertada ao curso mas fora da estrutura curricular dele (ou natureza desconhecida). */
+export type Natureza = 'obrigatoria' | 'optativa' | 'complementar' | 'livre';
+
+export interface ComponenteComTurmas<T> {
+  codigo: string;
+  nome: string;
+  turmas: T[];
+}
+
+/** Um componente que a pessoa pode cursar neste semestre, com as turmas ofertadas. */
+export interface Opcao<T> {
+  codigo: string;
+  nome: string;
+  natureza: Natureza;
+  /** Semestre sugerido na grade (só obrigatórias). */
+  semestreSugerido: number | null;
+  /** Obrigatória de semestre anterior ao atual que ainda falta. */
+  atrasada: boolean;
+  /** Reprovou ou trancou da última vez: vai refazer. */
+  refazer: boolean;
+  carga: number | null;
+  /** `disponivel`: pré-requisitos atendidos; `nao_verificado`: sem histórico, ou fora da estrutura do curso. */
+  situacao: 'disponivel' | 'nao_verificado';
+  /** O pré-requisito não é uma lista de códigos verificável: confira no SIGAA. */
+  preRequisitoNaoVerificavel: boolean;
+  turmas: T[];
+}
+
+/** Ofertada, mas a pessoa não pode (ainda) cursar. */
+export interface Indisponivel {
+  codigo: string;
+  nome: string;
+  natureza: Natureza;
+  motivo: 'bloqueada' | 'em_curso';
+  /** Pré-requisitos que faltam (só em `bloqueada`). */
+  faltam: string[];
+  preRequisitoNaoVerificavel: boolean;
+}
+
+export interface Classificacao<T> {
+  obrigatorias: Opcao<T>[];
+  optativas: Opcao<T>[];
+  complementares: Opcao<T>[];
+  livres: Opcao<T>[];
+  indisponiveis: Indisponivel[];
+  /** Ofertadas que a pessoa já cumpriu (só a contagem). */
+  jaCumpridas: number;
+}
+
+export interface ProgressoParaOpcoes {
+  required: readonly ComponentProgress[];
+  electives: readonly ComponentProgress[];
+  complementary: readonly ComponentProgress[];
+}
+
+const NATUREZA = { REQUIRED: 'obrigatoria', ELECTIVE: 'optativa', COMPLEMENTARY: 'complementar' } as const;
+
+/**
+ * Separa as turmas ofertadas pelo que a pessoa pode cursar e pela natureza do componente. Sem progresso (histórico não importado),
+ * tudo vira `livre` e `nao_verificado`. Componente cumprido só conta; cursando ou bloqueado vai para `indisponiveis`.
+ */
+export function classificarOfertas<T>(ofertados: readonly ComponenteComTurmas<T>[], progresso: ProgressoParaOpcoes | null): Classificacao<T> {
+  const porCodigo = new Map<string, ComponentProgress>();
+  for (const c of [...(progresso?.required ?? []), ...(progresso?.electives ?? []), ...(progresso?.complementary ?? [])]) porCodigo.set(c.code, c);
+
+  const out: Classificacao<T> = { obrigatorias: [], optativas: [], complementares: [], livres: [], indisponiveis: [], jaCumpridas: 0 };
+
+  for (const o of ofertados) {
+    const cp = porCodigo.get(o.codigo);
+    if (!cp) {
+      out.livres.push({ codigo: o.codigo, nome: o.nome, natureza: 'livre', semestreSugerido: null, atrasada: false, refazer: false, carga: null, situacao: 'nao_verificado', preRequisitoNaoVerificavel: false, turmas: o.turmas });
+      continue;
+    }
+    const natureza = NATUREZA[cp.nature];
+    if (cp.state === 'DONE' || cp.state === 'DONE_VIA_EQUIVALENCE') {
+      out.jaCumpridas += 1;
+    } else if (cp.state === 'ENROLLED') {
+      out.indisponiveis.push({ codigo: o.codigo, nome: o.nome, natureza, motivo: 'em_curso', faltam: [], preRequisitoNaoVerificavel: false });
+    } else if (cp.state === 'BLOCKED') {
+      out.indisponiveis.push({ codigo: o.codigo, nome: o.nome, natureza, motivo: 'bloqueada', faltam: cp.missingPrerequisites, preRequisitoNaoVerificavel: cp.prerequisiteUnverifiable });
+    } else {
+      const opcao: Opcao<T> = {
+        codigo: o.codigo,
+        nome: o.nome,
+        natureza,
+        semestreSugerido: cp.term,
+        atrasada: cp.late,
+        refazer: cp.toRedo,
+        carga: cp.hours,
+        situacao: 'disponivel',
+        preRequisitoNaoVerificavel: cp.prerequisiteUnverifiable,
+        turmas: o.turmas,
+      };
+      (natureza === 'obrigatoria' ? out.obrigatorias : natureza === 'optativa' ? out.optativas : out.complementares).push(opcao);
+    }
+  }
+
+  const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, 'pt-BR');
+  out.obrigatorias.sort((a, b) => Number(b.atrasada) - Number(a.atrasada) || (a.semestreSugerido ?? 99) - (b.semestreSugerido ?? 99) || porNome(a, b));
+  out.optativas.sort(porNome);
+  out.complementares.sort(porNome);
+  out.livres.sort(porNome);
+  return out;
+}
