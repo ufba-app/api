@@ -111,6 +111,12 @@ export interface ConsultarTurmasInput extends FiltroTurmas {
   conta?: string;
 }
 
+/** As turmas escolhidas (`turmaId` de `consultar_turmas` ou `opcoes_de_matricula`); o semestre é o da matrícula e o curso é o da pessoa. */
+export interface MontarGradeInput {
+  conta?: string;
+  turmaIds: string[];
+}
+
 /** Sem filtros: o semestre é o da matrícula e o curso é o da pessoa. */
 export interface OpcoesDeMatriculaInput {
   conta?: string;
@@ -235,6 +241,8 @@ export interface McpUseCases {
   verTarefa(p: McpPrincipal, input: VerTarefaInput): Promise<unknown>;
   /** Turmas ofertadas do SIGAA (horário, vagas, situação). Só leitura. */
   consultarTurmas(p: McpPrincipal, input: ConsultarTurmasInput): Promise<unknown>;
+  /** A grade das turmas escolhidas: choques, semana e o que ainda cabe. Só leitura. */
+  montarGrade(p: McpPrincipal, input: MontarGradeInput): Promise<unknown>;
   /** As turmas do semestre da matrícula que a pessoa pode cursar, por natureza. Só leitura. */
   opcoesDeMatricula(p: McpPrincipal, input: OpcoesDeMatriculaInput): Promise<unknown>;
   /** Em quais semestres uma disciplina foi ofertada (no curso da pessoa). Só leitura. */

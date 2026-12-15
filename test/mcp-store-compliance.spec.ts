@@ -135,7 +135,7 @@ describe('exigências da loja do Claude: todas as ferramentas do /mcp', () => {
   it('as acadêmicas, clinica_* e a leitura de memória são somente leitura', () => {
     const readOnly = tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name);
     const esperadas = [
-      'listar_contas', 'listar_cursos', 'prazos', 'ver_curso', 'ver_forum', 'ver_topico', 'listar_alunos', 'ver_tarefa', 'ver_aviso', 'consultar_turmas', 'ver_turma', 'historico_ofertas', 'opcoes_de_matricula', 'grade_exemplo', 'baixar_anexo',
+      'listar_contas', 'listar_cursos', 'prazos', 'ver_curso', 'ver_forum', 'ver_topico', 'listar_alunos', 'ver_tarefa', 'ver_aviso', 'consultar_turmas', 'ver_turma', 'historico_ofertas', 'opcoes_de_matricula', 'montar_grade', 'baixar_anexo',
       'clinica_situacao', 'clinica_sessoes', 'clinica_prazo_marcacao', 'clinica_pacientes', 'clinica_vagas',
       'clinica_contexto_agendamento', 'clinica_progresso',
       'meu_perfil', 'meu_historico', 'meu_progresso', 'ver_grade', 'ver_componente',
