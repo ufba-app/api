@@ -11,6 +11,8 @@ import { Logger } from '@nestjs/common';
 import { MAX_TURMAS_FREQUENCIA, MAX_TURMAS_PRAZOS, SigaaLive, impressaoDaPagina } from './sigaa-live';
 
 const fixture = (nome: string) => readFileSync(join(__dirname, 'turma-virtual', '__fixtures__', nome), 'utf-8');
+const fixtureTurmas = (nome: string) => readFileSync(join(__dirname, 'turmas', '__fixtures__', nome), 'utf-8');
+const BUSCA_TURMA = '/sigaa/ensino/turma/busca_turma.jsf';
 
 const PORTAL = '/sigaa/portais/discente/discente.jsf';
 const NOTICIAS = '/sigaa/ava/NoticiaTurma/listar.jsf';
@@ -288,6 +290,61 @@ describe('SigaaLive', () => {
       mensagem: 'Boa tarde, turma. Sejam bem-vindos.',
       autor: 'NOME DO DOCENTE',
       anexos: [],
+    });
+  });
+
+  describe('consultar_turmas', () => {
+    const montarBusca = () =>
+      montar({
+        get: { [PORTAL]: fixtureTurmas('portal-menu.html') },
+        postback: (path) => (path === PORTAL ? fixtureTurmas('busca-formulario.html') : fixtureTurmas('busca-resultado.html')),
+      });
+
+    it('3 requisições (portal, menu, busca), sem o jsessionid na URL, e devolve as turmas', async () => {
+      const { live, reqs, posts } = montarBusca();
+      const r = await live.consultarTurmas(ctx, { periodo: '2027.1' });
+      expect(reqs).toEqual([`GET ${PORTAL}`, `POST ${PORTAL}`, `POST ${BUSCA_TURMA}`]);
+      expect(posts[0].fields).toMatchObject({ form_menu_discente: 'form_menu_discente', jscook_action: expect.stringContaining('buscaTurmaBean.popularBuscaGeral') });
+      expect(posts[1].fields).toMatchObject({
+        'form:checkCurso': 'on',
+        'form:selectCurso': '1876880',
+        'form:inputAno': '2027',
+        'form:inputPeriodo': '1',
+        'form:buttonBuscar': 'Buscar',
+      });
+      expect(r.total).toBe(6);
+      expect(r.componentes[3].turmas[0]).toMatchObject({ turmaId: '398772', horario: { codigo: '24N12' } });
+    });
+
+    it('unidade ambígua: erro com os candidatos e sem a requisição de busca', async () => {
+      const { live, reqs } = montarBusca();
+      await expect(live.consultarTurmas(ctx, { unidade: 'computacao' })).rejects.toMatchObject({
+        code: 'UNSUPPORTED_SCOPE',
+        message: expect.stringContaining('ambíguo'),
+      });
+      expect(reqs).toEqual([`GET ${PORTAL}`, `POST ${PORTAL}`]);
+    });
+  });
+
+  describe('ver_turma', () => {
+    const PAINEL = '/sigaa/graduacao/turma/view_painel.jsf?ajaxRequest=true&contarMatriculados=true&id=398772';
+
+    it('1 requisição (GET do painel) e devolve o detalhe', async () => {
+      const { live, reqs } = montar({ get: { [PAINEL]: fixtureTurmas('painel-turma.html') } });
+      const d = await live.verTurma(ctx, '398772');
+      expect(reqs).toEqual([`GET ${PAINEL}`]);
+      expect(d).toMatchObject({ capacidade: 45, componente: { codigo: 'ENGC32' } });
+    });
+
+    it('id que não é número: erro sem requisição', async () => {
+      const { live, reqs } = montar();
+      await expect(live.verTurma(ctx, '1/../x')).rejects.toMatchObject({ code: 'UNSUPPORTED_SCOPE' });
+      expect(reqs).toEqual([]);
+    });
+
+    it('turma inexistente (página sem os dados): erro claro', async () => {
+      const { live } = montar({ get: { [PAINEL]: '<html><body>nada</body></html>' } });
+      await expect(live.verTurma(ctx, '398772')).rejects.toMatchObject({ code: 'UNSUPPORTED_SCOPE', message: expect.stringContaining('não encontrada') });
     });
   });
 

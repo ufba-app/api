@@ -73,6 +73,8 @@ export const FERRAMENTAS = [
   'ver_topico',
   'listar_alunos',
   'ver_aviso',
+  'consultar_turmas',
+  'ver_turma',
   'baixar_anexo',
 ] as const;
 
@@ -233,6 +235,48 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
       inputSchema: { fonte: FONTE, conta: CONTA, avisoId: z.string() },
     },
     (args) => run(() => uc.verAviso(p, args)),
+  );
+
+  server.registerTool(
+    'consultar_turmas',
+    {
+      title: 'Consultar turmas ofertadas',
+      annotations: { title: 'Consultar turmas ofertadas', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      description:
+        'Turmas OFERTADAS no SIGAA da UFBA (a busca "Consultar Turma" do portal), não só as que a pessoa cursa: use para ' +
+        'matrícula, escolher disciplinas, montar grade de horário e ver choque de horário. Cada turma traz docentes, tipo, ' +
+        'modalidade, situação (ABERTA, A DEFINIR DOCENTE...), local, vagas (`matriculados`/`capacidade`) e `horario` com o ' +
+        'código do SIGAA e os `blocos` (dia 1 domingo ... 7 sábado, hora da Bahia); `horario: null` = o SIGAA ainda não ' +
+        'publicou horário. A busca é sempre do CURSO DA PESSOA (não há filtro de curso); ' +
+        'se a lista vier cortada (`truncado: true`), estreite com os outros filtros. `periodo` no formato 2027.1 ' +
+        '(padrão: o semestre atual). Unidade ambígua volta como erro com os candidatos. Só SIGAA. ' + AO_VIVO,
+      inputSchema: {
+        conta: CONTA,
+        periodo: z.string().optional().describe('Ano.semestre, ex.: "2027.1". Padrão: o semestre atual do SIGAA.'),
+        unidade: z.string().optional().describe('Nome ou parte do nome da unidade/departamento.'),
+        disciplina: z.string().optional().describe('Código (ENGC32) ou parte do nome da disciplina.'),
+        docente: z.string().optional().describe('Nome ou parte do nome do docente.'),
+        horario: z.string().optional().describe('Código de horário do SIGAA, ex.: "24N12".'),
+        situacao: z.enum(['aberta', 'a_definir_docente', 'consolidada']).optional(),
+        local: z.string().optional().describe('Local da aula, ex.: "PAF 1".'),
+        tipo: z.enum(['regular', 'ferias', 'ensino_individual']).optional(),
+      },
+    },
+    (args) => run(() => uc.consultarTurmas(p, args)),
+  );
+
+  server.registerTool(
+    'ver_turma',
+    {
+      title: 'Ver turma ofertada',
+      annotations: { title: 'Ver turma ofertada', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      description:
+        'Painel de UMA turma ofertada no SIGAA (o modal "Informações da Turma"): período letivo, carga horária, capacidade, ' +
+        'docentes, local e horário e as VAGAS RESERVADAS por curso (`ingressantes`/`demais`: o SIGAA escreve "(0/40)" = 0 vagas para ' +
+        'ingressantes e 40 para os demais). Use o `turmaId` de `consultar_turmas`. 1 requisição. Só SIGAA. ' + AO_VIVO,
+      inputSchema: { conta: CONTA, turmaId: z.string().describe('`turmaId` devolvido por `consultar_turmas`.') },
+    },
+    (args) => run(() => uc.verTurma(p, args)),
   );
 
   server.registerTool(

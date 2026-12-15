@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import * as cheerio from 'cheerio';
 import type { AttachmentContent } from '../../../application/ports/attachment-reader';
+import type { FiltroTurmas, TurmaDetalhe, TurmasOfertadas } from '../../../application/ports/offered-classes';
 import type {
   AgendaSigaa,
   AtividadeViva,
@@ -32,6 +33,16 @@ import { parseNoticias, parsePostbackNoticia } from './turma-virtual/noticias';
 import { parseDiscentes, parsePostbackParticipantes } from './turma-virtual/participantes';
 import { parseTopicos } from './turma-virtual/topicos';
 import { parseTurmasHorario } from './turma-virtual/turma-horario';
+import {
+  OpcaoInvalidaError,
+  montarBusca,
+  parseCursoDoPortal,
+  parseFormularioBusca,
+  parseMenuConsultarTurma,
+  parseTurmasOfertadas,
+  resolverCursoDaPessoa,
+} from './turmas/busca-turma';
+import { parsePainelTurma } from './turmas/painel-turma';
 import { parseTurmaVirtualTokens, type TurmaVirtualToken } from './turma-virtual/turma-virtual-tokens';
 import type { ClassSchedule } from '../../../domain/academic/class-schedule';
 
@@ -193,6 +204,47 @@ export class SigaaLive implements LiveSource {
     return this.usar(ctx, async (s) => {
       const portal = await s.get(PORTAL_PATH);
       return parse(() => parseTurmasHorario(portal));
+    });
+  }
+
+  /**
+   * Turmas ofertadas pela busca "Consultar Turma" do portal: portal, postback do menu e busca (3 requisições, em sequência).
+   * A busca é sempre travada no curso da pessoa (lido do portal e casado com a lista do formulário); a unidade é resolvida pelo
+   * nome contra a lista do formulário (ambígua ou desconhecida vira erro com os candidatos, sem enviar a busca).
+   */
+  consultarTurmas(ctx: SourceContext, filtro: FiltroTurmas): Promise<TurmasOfertadas> {
+    return this.usar(ctx, async (s) => {
+      const portal = await s.get(PORTAL_PATH);
+      const menu = parse(() => parseMenuConsultarTurma(portal));
+      const cursoDoPortal = parseCursoDoPortal(portal);
+      const formHtml = await s.postback(PORTAL_PATH, menu);
+      const form = parse(() => parseFormularioBusca(formHtml));
+      let campos: Record<string, string>;
+      try {
+        if (!cursoDoPortal) throw new OpcaoInvalidaError('Não encontrei o seu curso no portal do SIGAA.');
+        campos = montarBusca(form, filtro, resolverCursoDaPessoa(form.cursos, cursoDoPortal).id);
+      } catch (e) {
+        if (e instanceof OpcaoInvalidaError) throw new SourceError('UNSUPPORTED_SCOPE', e.message);
+        throw e;
+      }
+      const html = await s.postback(form.action.replace(/;jsessionid=[^?]*/i, ''), campos);
+      return parse(() => parseTurmasOfertadas(html));
+    });
+  }
+
+  /**
+   * Painel "Informações da Turma" de UMA turma ofertada (o modal do link da turma na busca): 1 requisição, um GET direto
+   * (sem estado JSF). `turmaId` vem de `consultarTurmas`; só dígitos, que é o que entra na URL.
+   */
+  verTurma(ctx: SourceContext, turmaId: string): Promise<TurmaDetalhe> {
+    if (!/^\d{1,12}$/.test(turmaId)) {
+      return Promise.reject(new SourceError('UNSUPPORTED_SCOPE', 'Id de turma inválido: use o `turmaId` de consultar_turmas.'));
+    }
+    return this.usar(ctx, async (s) => {
+      const html = await s.get(`/sigaa/graduacao/turma/view_painel.jsf?ajaxRequest=true&contarMatriculados=true&id=${turmaId}`);
+      const detalhe = parse(() => parsePainelTurma(html, turmaId));
+      if (!detalhe) throw new SourceError('UNSUPPORTED_SCOPE', 'Turma não encontrada no SIGAA.');
+      return detalhe;
     });
   }
 

@@ -12,6 +12,7 @@ import type {
   EnviarEmailInput,
   VerEmailInput,
   EnvioTarefaInput,
+  ConsultarTurmasInput,
   Fonte,
   ListarCursosInput,
   McpPrincipal,
@@ -25,6 +26,7 @@ import type {
   VerTopicoInput,
   VerCursoInput,
   VerForumInput,
+  VerTurmaInput,
 } from './mcp-ports';
 
 const PROVIDERS: Record<Fonte, Provider> = { moodle: 'MOODLE', classroom: 'CLASSROOM', sigaa: 'SIGAA' };
@@ -279,6 +281,15 @@ export class McpUseCasesImpl implements McpUseCases {
 
   async verTopico(p: McpPrincipal, i: VerTopicoInput) {
     return { discussaoId: i.discussaoId, mensagens: await this.consulta.verTopico(quem(p), provider(i.fonte), i.conta, i.discussaoId) };
+  }
+
+  async consultarTurmas(p: McpPrincipal, i: ConsultarTurmasInput) {
+    const { conta, ...filtro } = i;
+    return { turmas: await this.consulta.consultarTurmas(quem(p), conta, filtro) };
+  }
+
+  async verTurma(p: McpPrincipal, i: VerTurmaInput) {
+    return { turma: await this.consulta.verTurma(quem(p), i.conta, i.turmaId) };
   }
 
   async verAviso(p: McpPrincipal, i: VerAvisoInput) {

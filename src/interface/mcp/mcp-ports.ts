@@ -11,6 +11,7 @@ import type {
   PatientsByDiscipline,
   SchedulingContext,
 } from '../../application/siasb/siasb-reader';
+import type { FiltroTurmas } from '../../application/ports/offered-classes';
 import type { CalendarItem } from '../../application/siasb/siasb-copy-reader';
 import type { Progress } from '../../application/siasb/progress';
 import type { SiasbWriter } from '../../application/siasb/siasb-writer';
@@ -103,6 +104,17 @@ export interface McpAuth {
 export interface Alvo {
   fonte?: Fonte;
   conta?: string;
+}
+
+/** Filtros da consulta de turmas ofertadas (SIGAA). Todos opcionais. */
+export interface ConsultarTurmasInput extends FiltroTurmas {
+  conta?: string;
+}
+
+/** `turmaId` vem de `consultar_turmas`. */
+export interface VerTurmaInput {
+  conta?: string;
+  turmaId: string;
 }
 
 export interface ListarCursosInput extends Alvo {
@@ -208,6 +220,10 @@ export interface McpUseCases {
   listarAlunos(p: McpPrincipal, input: ListarAlunosInput): Promise<unknown>;
   /** Estado da entrega, nota e feedback do professor de UMA tarefa do Moodle. Só lê (sem permissão de escrita). */
   verTarefa(p: McpPrincipal, input: VerTarefaInput): Promise<unknown>;
+  /** Turmas ofertadas do SIGAA (horário, vagas, situação). Só leitura. */
+  consultarTurmas(p: McpPrincipal, input: ConsultarTurmasInput): Promise<unknown>;
+  /** Painel de uma turma ofertada (capacidade, vagas reservadas por curso). Só leitura. */
+  verTurma(p: McpPrincipal, input: VerTurmaInput): Promise<unknown>;
   /** Texto completo de um aviso (hoje só SIGAA). */
   verAviso(p: McpPrincipal, input: VerAvisoInput): Promise<unknown>;
   /** Devolve um link temporário (uso único) para baixar o anexo na máquina de quem chama. */
