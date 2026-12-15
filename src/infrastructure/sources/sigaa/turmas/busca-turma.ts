@@ -37,7 +37,10 @@ export function parseMenuConsultarTurma(portalHtml: string): Record<string, stri
   if (!action) throw new Error('menu "Consultar Turma" não encontrado no portal do discente');
   const $ = cheerio.load(portalHtml);
   const campos: Record<string, string> = {};
-  $('form#form_menu_discente input[type="hidden"]').each((_, el) => {
+  // O form do menu não tem `id`: o portal real o chama de `menu:form_menu_discente` (só `name`). O que o identifica é o campo `jscook_action`.
+  const form = $('input[name="jscook_action"]').first().closest('form');
+  if (form.length === 0) throw new Error('formulário do menu (jscook_action) não encontrado no portal do discente');
+  form.find('input[type="hidden"]').each((_, el) => {
     const name = $(el).attr('name');
     if (name && name !== 'javax.faces.ViewState') campos[name] = $(el).attr('value') ?? '';
   });
