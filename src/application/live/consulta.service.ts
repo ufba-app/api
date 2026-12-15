@@ -256,7 +256,7 @@ export class ConsultaService {
   }
 
   /** Histórico de oferta de UMA disciplina nos últimos semestres. Só o SIGAA tem (fonte fixa). */
-  async historicoOfertas(quem: Quem, conta: string | undefined, input: { disciplina: string; semestres: number; ate?: string }): Promise<HistoricoOfertas> {
+  async historicoOfertas(quem: Quem, conta: string | undefined, input: { disciplina: string }): Promise<HistoricoOfertas> {
     const source = this.sources.get('SIGAA');
     if (source && !source.historicoOfertas) {
       throw new FonteSemLeituraError('SIGAA: histórico de ofertas não disponível nesta fonte');

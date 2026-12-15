@@ -290,8 +290,7 @@ export class McpUseCasesImpl implements McpUseCases {
   }
 
   async historicoOfertas(p: McpPrincipal, i: HistoricoOfertasInput) {
-    const { conta, semestres, ...resto } = i;
-    return { historico: await this.consulta.historicoOfertas(quem(p), conta, { ...resto, semestres: semestres ?? 6 }) };
+    return { historico: await this.consulta.historicoOfertas(quem(p), i.conta, { disciplina: i.disciplina }) };
   }
 
   async verTurma(p: McpPrincipal, i: VerTurmaInput) {

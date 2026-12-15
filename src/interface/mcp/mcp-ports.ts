@@ -111,12 +111,10 @@ export interface ConsultarTurmasInput extends FiltroTurmas {
   conta?: string;
 }
 
-/** Disciplina pelo CÓDIGO; `semestres` (padrão 6, máx. 8) contados para trás a partir de `ate` (padrão: o semestre seguinte ao atual). */
+/** Disciplina pelo CÓDIGO. A janela é fixa: os 4 últimos semestres, até o seguinte ao atual. */
 export interface HistoricoOfertasInput {
   conta?: string;
   disciplina: string;
-  semestres?: number;
-  ate?: string;
 }
 
 /** `turmaId` vem de `consultar_turmas`. */

@@ -339,34 +339,26 @@ describe('SigaaLive', () => {
         },
       });
 
-    it('2 + N requisições, uma busca por semestre, e resume a periodicidade', async () => {
+    it('janela fixa de 4 semestres até o seguinte ao atual (2026.2 → 2027.1): 2 + 4 requisições e resume a periodicidade', async () => {
       const { live, reqs, posts } = montarHistorico();
-      const h = await live.historicoOfertas(ctx, { disciplina: 'engc32', semestres: 3, ate: '2027.1' });
-      expect(reqs).toEqual([`GET ${PORTAL}`, `POST ${PORTAL}`, `POST ${BUSCA_TURMA}`, `POST ${BUSCA_TURMA}`, `POST ${BUSCA_TURMA}`]);
-      expect(posts.slice(1).map((p) => `${p.fields['form:inputAno']}.${p.fields['form:inputPeriodo']}`)).toEqual(['2027.1', '2026.2', '2026.1']);
+      const h = await live.historicoOfertas(ctx, { disciplina: 'engc32' });
+      expect(reqs).toEqual([`GET ${PORTAL}`, `POST ${PORTAL}`, ...Array(4).fill(`POST ${BUSCA_TURMA}`)]);
+      expect(posts.slice(1).map((p) => `${p.fields['form:inputAno']}.${p.fields['form:inputPeriodo']}`)).toEqual(['2027.1', '2026.2', '2026.1', '2025.2']);
       expect(posts[1].fields).toMatchObject({ 'form:checkCodigo': 'on', 'form:inputCodDisciplina': 'ENGC32', 'form:selectCurso': '1876880' });
       expect(h.disciplina).toEqual({ codigo: 'ENGC32', nome: 'ANÁLISE DE CIRCUITOS I' });
-      expect(h.semestres).toEqual([
-        { periodo: '2027.1', ofertada: true, turmas: 2, capacidade: 90, horarios: ['24N12', '35M56'] },
-        { periodo: '2026.2', ofertada: false, turmas: 0, capacidade: 0, horarios: [] },
-        { periodo: '2026.1', ofertada: true, turmas: 2, capacidade: 90, horarios: ['24N12', '35M56'] },
+      expect(h.semestres.map((x) => [x.periodo, x.ofertada, x.turmas, x.capacidade])).toEqual([
+        ['2027.1', true, 2, 90],
+        ['2026.2', false, 0, 0],
+        ['2026.1', true, 2, 90],
+        ['2025.2', false, 0, 0],
       ]);
-      expect(h.resumo).toEqual({ consultados: 3, comOferta: 2, periodicidade: 'so_primeiro_semestre' });
+      expect(h.semestres[0].horarios).toEqual(['24N12', '35M56']);
+      expect(h.resumo).toEqual({ consultados: 4, comOferta: 2, periodicidade: 'so_primeiro_semestre' });
     });
 
-    it('sem `ate`, termina no semestre seguinte ao atual do formulário (2026.2 → 2027.1) e limita a 8 semestres', async () => {
-      const { live, posts } = montarHistorico();
-      await live.historicoOfertas(ctx, { disciplina: 'ENGC32', semestres: 50 });
-      const periodos = posts.slice(1).map((p) => `${p.fields['form:inputAno']}.${p.fields['form:inputPeriodo']}`);
-      expect(periodos).toHaveLength(8);
-      expect(periodos[0]).toBe('2027.1');
-      expect(periodos.at(-1)).toBe('2023.2');
-    });
-
-    it('nome em vez de código e período inválido: erro sem requisição', async () => {
+    it('nome em vez de código: erro sem requisição', async () => {
       const { live, reqs } = montarHistorico();
-      await expect(live.historicoOfertas(ctx, { disciplina: 'Análise de Circuitos', semestres: 3 })).rejects.toMatchObject({ code: 'UNSUPPORTED_SCOPE' });
-      await expect(live.historicoOfertas(ctx, { disciplina: 'ENGC32', semestres: 3, ate: '2027/1' })).rejects.toMatchObject({ code: 'UNSUPPORTED_SCOPE' });
+      await expect(live.historicoOfertas(ctx, { disciplina: 'Análise de Circuitos' })).rejects.toMatchObject({ code: 'UNSUPPORTED_SCOPE' });
       expect(reqs).toEqual([]);
     });
   });
