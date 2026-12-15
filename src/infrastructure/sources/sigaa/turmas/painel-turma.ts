@@ -50,7 +50,7 @@ export function parsePainelTurma(html: string, turmaId: string): TurmaDetalhe | 
       const cells = $(tr).children('td');
       const v = VAGAS.exec(texto(cells.last().text()));
       const curso = texto(cells.first().text());
-      return v && curso ? [{ curso, ingressantes: Number(v[1]), demais: Number(v[2]) }] : [];
+      return v && curso ? [{ curso, matriculados: Number(v[1]), vagas: Number(v[2]) }] : [];
     })
     .get();
 

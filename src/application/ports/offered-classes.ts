@@ -77,6 +77,10 @@ export interface TurmaDetalhe {
   local: string;
   horario: HorarioTurma | null;
   docentes: { nome: string; horas: number | null }[];
-  /** Vagas reservadas por curso, como o SIGAA as mostra em "Ingressantes/Demais": `(0/40)` = 0 para ingressantes, 40 para os demais. */
-  vagasReservadas: { curso: string; ingressantes: number; demais: number }[];
+  /**
+   * Vagas reservadas por curso, como o painel as mostra: `(0/40)` = matriculados / vagas reservadas àquele curso. Atenção: nas
+   * turmas lotadas que conferimos (41/45 e 45/46) o painel mostra 0 matriculados em todos os cursos, então `matriculados` por
+   * curso não serve para saber se há vaga; para a ocupação da turma use `vagas` de `consultar_turmas`.
+   */
+  vagasReservadas: { curso: string; matriculados: number; vagas: number }[];
 }

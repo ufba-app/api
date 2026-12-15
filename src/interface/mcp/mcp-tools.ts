@@ -272,8 +272,9 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
       annotations: { title: 'Ver turma ofertada', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
       description:
         'Painel de UMA turma ofertada no SIGAA (o modal "Informações da Turma"): período letivo, carga horária, capacidade, ' +
-        'docentes, local e horário e as VAGAS RESERVADAS por curso (`ingressantes`/`demais`: o SIGAA escreve "(0/40)" = 0 vagas para ' +
-        'ingressantes e 40 para os demais). Use o `turmaId` de `consultar_turmas`. 1 requisição. Só SIGAA. ' + AO_VIVO,
+        'docentes, local e horário e as VAGAS RESERVADAS por curso (`vagas` reservadas àquele curso e `matriculados` dele, o "(0/40)" do SIGAA). ' +
+        'CUIDADO: o painel mostra 0 `matriculados` por curso até em turma lotada; para saber se ainda há vaga use `vagas` ' +
+        '(`matriculados`/`capacidade`) de `consultar_turmas`. Use o `turmaId` de `consultar_turmas`. 1 requisição. Só SIGAA. ' + AO_VIVO,
       inputSchema: { conta: CONTA, turmaId: z.string().describe('`turmaId` devolvido por `consultar_turmas`.') },
     },
     (args) => run(() => uc.verTurma(p, args)),

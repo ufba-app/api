@@ -202,10 +202,10 @@ describe('parsePainelTurma', () => {
     expect(d?.horario).toMatchObject({ codigo: '24N12', blocos: [{ dia: 2, inicio: '18:30', fim: '20:20' }, { dia: 4, inicio: '18:30', fim: '20:20' }] });
   });
 
-  it('lê as vagas reservadas por curso (ingressantes/demais) e elas somam a capacidade', () => {
+  it('lê as vagas reservadas por curso (matriculados/vagas)', () => {
     expect(d?.vagasReservadas).toEqual([
-      { curso: 'ENGENHARIA ELÉTRICA - SALVADOR - BACHARELADO - Presencial - MT', ingressantes: 0, demais: 5 },
-      { curso: 'ENGENHARIA DA COMPUTAÇÃO - SALVADOR - BACHARELADO - Presencial - N', ingressantes: 0, demais: 40 },
+      { curso: 'ENGENHARIA ELÉTRICA - SALVADOR - BACHARELADO - Presencial - MT', matriculados: 0, vagas: 5 },
+      { curso: 'ENGENHARIA DA COMPUTAÇÃO - SALVADOR - BACHARELADO - Presencial - N', matriculados: 0, vagas: 40 },
     ]);
   });
 
