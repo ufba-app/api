@@ -20,6 +20,9 @@ export class StubMcpUseCases implements McpUseCases {
   async consultarTurmas() {
     return { turmas: { total: 0, truncado: false, componentes: [] } };
   }
+  async opcoesDeMatricula() {
+    return { opcoes: null };
+  }
   async historicoOfertas() {
     return { historico: null };
   }

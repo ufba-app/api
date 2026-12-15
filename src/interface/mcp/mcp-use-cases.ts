@@ -1,4 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { OpcoesDeMatriculaService } from '../../application/academic/enrollment-options';
 import { SemestreDaMatriculaService } from '../../application/calendar/enrollment-term';
 import { ConsultaService, EntregaInvalidaError, FonteNaoConectadaError, type Quem } from '../../application/live/consulta.service';
 import { DownloadLinks } from '../../application/live/download-links';
@@ -19,6 +20,7 @@ import type {
   ListarCursosInput,
   McpPrincipal,
   McpUseCases,
+  OpcoesDeMatriculaInput,
   PostarForumInput,
   PrazosInput,
   PrepararEnvioInput,
@@ -100,6 +102,7 @@ export class McpUseCasesImpl implements McpUseCases {
     @Optional() private readonly gmail?: GmailService,
     /** Em que semestre a matrícula olha (calendário acadêmico). Ausente: o leitor usa a regra de reserva. */
     @Optional() private readonly semestre?: SemestreDaMatriculaService,
+    @Optional() private readonly opcoes?: OpcoesDeMatriculaService,
   ) {}
 
   async buscarEmails(p: McpPrincipal, i: BuscarEmailsInput) {
@@ -290,6 +293,11 @@ export class McpUseCasesImpl implements McpUseCases {
   async consultarTurmas(p: McpPrincipal, i: ConsultarTurmasInput) {
     const { conta, ...filtro } = i;
     return { turmas: await this.consulta.consultarTurmas(quem(p), conta, filtro) };
+  }
+
+  async opcoesDeMatricula(p: McpPrincipal, i: OpcoesDeMatriculaInput) {
+    if (!this.opcoes) throw new Error('As opções de matrícula não estão disponíveis neste servidor.');
+    return { opcoes: await this.opcoes.opcoes(quem(p), i.conta, i.natureza) };
   }
 
   async historicoOfertas(p: McpPrincipal, i: HistoricoOfertasInput) {

@@ -97,9 +97,9 @@ describe('exigências da loja do Claude: todas as ferramentas do /mcp', () => {
     expect(instructions).toContain('memory_status');
   });
 
-  it('o conjunto é o esperado (casa 10 + clinica 7 + acadêmicas 8 + memory 20)', () => {
-    expect(tools).toHaveLength(45);
-    expect(new Set(tools.map((t) => t.name)).size).toBe(45);
+  it('o conjunto é o esperado (casa 10 + clinica 7 + acadêmicas 9 + memory 20)', () => {
+    expect(tools).toHaveLength(46);
+    expect(new Set(tools.map((t) => t.name)).size).toBe(46);
   });
 
   it('toda propriedade de todo inputSchema tem type (inclusive aninhadas)', () => {
@@ -135,7 +135,7 @@ describe('exigências da loja do Claude: todas as ferramentas do /mcp', () => {
   it('as acadêmicas, clinica_* e a leitura de memória são somente leitura', () => {
     const readOnly = tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name);
     const esperadas = [
-      'listar_contas', 'listar_cursos', 'prazos', 'ver_curso', 'ver_forum', 'ver_topico', 'listar_alunos', 'ver_tarefa', 'ver_aviso', 'consultar_turmas', 'ver_turma', 'historico_ofertas', 'baixar_anexo',
+      'listar_contas', 'listar_cursos', 'prazos', 'ver_curso', 'ver_forum', 'ver_topico', 'listar_alunos', 'ver_tarefa', 'ver_aviso', 'consultar_turmas', 'ver_turma', 'historico_ofertas', 'opcoes_de_matricula', 'baixar_anexo',
       'clinica_situacao', 'clinica_sessoes', 'clinica_prazo_marcacao', 'clinica_pacientes', 'clinica_vagas',
       'clinica_contexto_agendamento', 'clinica_progresso',
       'meu_perfil', 'meu_historico', 'meu_progresso', 'ver_grade', 'ver_componente',
