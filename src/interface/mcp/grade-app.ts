@@ -1,4 +1,7 @@
+import { Logger } from '@nestjs/common';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+
+const log = new Logger('GradeApp');
 
 /** Recurso `ui://` da tela da grade e o tipo que os clientes de MCP Apps esperam (`RESOURCE_MIME_TYPE` do `ext-apps`). */
 export const GRADE_URI = 'ui://ufba/grade.html';
@@ -82,9 +85,11 @@ td.aula b{display:block}td.aula small{opacity:.75}
  * de construir a `montar_grade` de verdade. Em cliente sem suporte, a ferramenta responde só com o texto.
  */
 export function registerGradeApp(server: McpServer): void {
-  server.registerResource('Grade de horário (teste)', GRADE_URI, { mimeType: MCP_APP_MIME }, async () => ({
-    contents: [{ uri: GRADE_URI, mimeType: MCP_APP_MIME, text: html() }],
-  }));
+  server.registerResource('Grade de horário (teste)', GRADE_URI, { mimeType: MCP_APP_MIME }, async () => {
+    // Diagnóstico: se o cliente chegou a pedir a página da tela (sem dado de pessoa).
+    log.log('grade_exemplo: o cliente leu o recurso ui:// (pediu a tela)');
+    return { contents: [{ uri: GRADE_URI, mimeType: MCP_APP_MIME, text: html() }] };
+  });
 
   server.registerTool(
     'grade_exemplo',
@@ -97,9 +102,12 @@ export function registerGradeApp(server: McpServer): void {
       inputSchema: {},
       _meta: { ui: { resourceUri: GRADE_URI }, 'ui/resourceUri': GRADE_URI },
     },
-    async () => ({
+    async () => {
+      log.log('grade_exemplo: ferramenta chamada');
+      return {
       content: [{ type: 'text' as const, text: 'Grade de exemplo (teste): seg/qua 18:30 ENGC32; ter/qui 10:40 ENGG56; seg/qua 20:20 MATA58.' }],
       structuredContent: { aulas: AULAS },
-    }),
+    };
+    },
   );
 }
