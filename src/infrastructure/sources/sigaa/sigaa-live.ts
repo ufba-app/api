@@ -236,16 +236,19 @@ export class SigaaLive implements LiveSource {
    * Em quais dos 4 últimos semestres (janela fixa, até o seguinte ao atual) a disciplina teve turma no curso da pessoa. Portal e
    * menu uma vez só; cada semestre é um POST de busca reaproveitando o formulário da página anterior: 2 + 4 requisições, em sequência.
    */
-  historicoOfertas(ctx: SourceContext, input: { disciplina: string }): Promise<HistoricoOfertas> {
+  historicoOfertas(ctx: SourceContext, input: { disciplina: string; ate?: string }): Promise<HistoricoOfertas> {
     const codigo = input.disciplina.trim().toUpperCase();
     if (!CODIGO_DISCIPLINA.test(codigo)) {
       return Promise.reject(new SourceError('UNSUPPORTED_SCOPE', 'Use o código da disciplina (ex.: ENGC32); nome não serve para o histórico.'));
     }
+    if (input.ate !== undefined && !isPeriodo(input.ate)) {
+      return Promise.reject(new SourceError('UNSUPPORTED_SCOPE', 'Período inválido: use o formato 2027.1.'));
+    }
     return this.usar(ctx, async (s) => {
       let { form, cursoId } = await this.abrirBusca(s);
       const atual = `${form.campos['form:inputAno']}.${form.campos['form:inputPeriodo']}`;
-      if (!isPeriodo(atual)) throw new SourceError('UNSUPPORTED_SCOPE', 'Não consegui saber o semestre atual no SIGAA.');
-      const periodos = semestresAte(proximoSemestre(atual), SEMESTRES_HISTORICO);
+      if (!input.ate && !isPeriodo(atual)) throw new SourceError('UNSUPPORTED_SCOPE', 'Não consegui saber o semestre atual no SIGAA.');
+      const periodos = semestresAte(input.ate ?? proximoSemestre(atual), SEMESTRES_HISTORICO);
 
       const semestres: OfertaDoSemestre[] = [];
       let nome: string | null = null;
@@ -265,8 +268,16 @@ export class SigaaLive implements LiveSource {
         form = parse(() => parseFormularioBusca(html));
       }
       const comOferta = semestres.filter((x) => x.ofertada).map((x) => x.periodo);
+      // O semestre da matrícula sem turma desta disciplina pode ser só "a oferta ainda não saiu": uma busca do curso inteiro tira a dúvida.
+      let ofertaPublicada = semestres[0].ofertada;
+      if (!ofertaPublicada) {
+        const html = await s.postback(acaoDaBusca(form), this.montarOuErro(form, { periodo: periodos[0] }, cursoId));
+        ofertaPublicada = parse(() => parseTurmasOfertadas(html)).total > 0;
+      }
       return {
         disciplina: { codigo, nome },
+        semestreDaMatricula: { periodo: periodos[0], ofertaPublicada },
+        ...(ofertaPublicada ? {} : { aviso: `Ainda não há oferta de turmas publicada para ${periodos[0]}.` }),
         semestres,
         resumo: { consultados: periodos.length, comOferta: comOferta.length, periodicidade: periodicidade(periodos, comOferta) },
       };

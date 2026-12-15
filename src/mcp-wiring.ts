@@ -75,6 +75,8 @@ import { SigaaLink } from './infrastructure/sources/sigaa/sigaa-link';
 import { MoodleLink } from './infrastructure/sources/moodle/moodle-link';
 import { AuthenticatorsMcpAuth } from './interface/mcp/mcp-auth';
 import { McpUseCasesImpl } from './interface/mcp/mcp-use-cases';
+import { SemestreDaMatriculaService } from './application/calendar/enrollment-term';
+import { CalendarLogRepository } from './application/ports/calendar';
 import { MCP_ACADEMIC, MCP_AUTH, MCP_CLINICA, MCP_MEMORY, MCP_USE_CASES } from './interface/mcp/mcp-ports';
 import { AcademicReader } from './application/academic/academic-reader';
 import { CatalogService } from './application/academic/catalog.service';
@@ -99,9 +101,9 @@ export const mcpProviders: Provider[] = [
   // Ferramentas MCP: leitura ao vivo nas fontes + links de download.
   {
     provide: MCP_USE_CASES,
-    useFactory: (consulta: ConsultaService, downloads: DownloadLinks, entrega: EntregaService, gmail: GmailService | undefined) =>
-      new McpUseCasesImpl(consulta, downloads, entrega, gmail),
-    inject: [ConsultaService, DownloadLinks, EntregaService, GmailService],
+    useFactory: (consulta: ConsultaService, downloads: DownloadLinks, entrega: EntregaService, gmail: GmailService | undefined, calendarLogs: CalendarLogRepository) =>
+      new McpUseCasesImpl(consulta, downloads, entrega, gmail, new SemestreDaMatriculaService(calendarLogs)),
+    inject: [ConsultaService, DownloadLinks, EntregaService, GmailService, CalendarLogRepository],
   },
   // Gmail ao vivo (app interno: GOOGLE_CLIENT_ID/SECRET). Sem as credenciais não existe (undefined) e o app sobe igual.
   {

@@ -275,9 +275,10 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
         'Em quais dos últimos semestres UMA disciplina (pelo CÓDIGO, ex.: ENGC32) teve turma ofertada para o curso da pessoa: ' +
         'por semestre, quantas turmas, capacidade e códigos de horário, e um `resumo.periodicidade` (todo_semestre, ' +
         'so_primeiro_semestre, so_segundo_semestre, irregular ou nunca_ofertada). Serve para planejar: decidir o que deixar ' +
-        'para depois conforme a disciplina costuma ou não ser ofertada. A janela é FIXA: os 4 últimos semestres, até o ' +
-        'seguinte ao atual (cuja oferta pode ainda não estar publicada); o padrão vale só para ela. Custa 6 requisições; ' +
-        'peça uma disciplina por vez. Só SIGAA. ' + AO_VIVO,
+        'para depois conforme a disciplina costuma ou não ser ofertada. A janela é FIXA: 4 semestres, terminando no ' +
+        '`semestreDaMatricula` (decidido pelo calendário acadêmico: vale até o fim do período de trancamento do semestre e depois passa ao ' +
+        'seguinte). Se esse semestre ainda não tem oferta publicada, o resultado traz `aviso`: diga isso à pessoa. O padrão vale só ' +
+        'para a janela. Custa 6 requisições (7 se a oferta ainda não saiu); peça uma disciplina por vez. Só SIGAA. ' + AO_VIVO,
       inputSchema: {
         conta: CONTA,
         disciplina: z.string().describe('Código da disciplina, ex.: "ENGC32" (vem de `consultar_turmas`).'),

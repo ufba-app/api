@@ -99,4 +99,18 @@ export class PrismaCalendarLogRepository extends CalendarLogRepository {
     for (const r of rows) if (r.term && !latest.has(r.term)) latest.set(r.term, toRow(r));
     return [...latest.values()];
   }
+
+  async listWithContract() {
+    const rows = await this.prisma.calendarParseLog.findMany({
+      where: { status: { in: ['PUBLISHED', 'NOT_VERIFIED'] }, term: { not: null } },
+      orderBy: { createdAt: 'desc' },
+    });
+    const best = new Map<string, CalendarLogRow>();
+    for (const r of rows) {
+      if (!r.term || !r.contract) continue;
+      const atual = best.get(r.term);
+      if (!atual || (atual.status !== 'PUBLISHED' && r.status === 'PUBLISHED')) best.set(r.term, toRow(r));
+    }
+    return [...best.values()];
+  }
 }

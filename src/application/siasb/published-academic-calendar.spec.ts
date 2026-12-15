@@ -26,6 +26,7 @@ class FakeLogs extends CalendarLogRepository {
     if (this.fail) throw new Error('banco indisponivel 12345678901');
     return this.rows;
   }
+  listWithContract = async () => [];
   findById = async () => null;
   findBySha = async () => null;
   findErrorByUrl = async () => null;

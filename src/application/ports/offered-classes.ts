@@ -94,6 +94,10 @@ export interface OfertaDoSemestre {
 /** Como uma disciplina foi ofertada nos últimos semestres (sempre no curso da pessoa). */
 export interface HistoricoOfertas {
   disciplina: { codigo: string; nome: string | null };
+  /** O semestre em que a janela termina (o da matrícula) e se o SIGAA já publicou oferta de turmas do curso para ele. */
+  semestreDaMatricula: { periodo: string; ofertaPublicada: boolean };
+  /** Presente quando ainda não há oferta publicada para o semestre da matrícula. */
+  aviso?: string;
   /** Do mais recente para o mais antigo. */
   semestres: OfertaDoSemestre[];
   resumo: {

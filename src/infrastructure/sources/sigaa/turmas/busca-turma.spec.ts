@@ -118,6 +118,14 @@ describe('resolverOpcao / montarBusca', () => {
     expect(campos['form:checkCodigoTurma']).toBeUndefined();
   });
 
+  it('não herda filtros marcados da busca anterior (a página de resultado devolve o formulário preenchido)', () => {
+    const herdado = { ...form, campos: { ...form.campos, 'form:checkCodigo': 'on', 'form:inputCodDisciplina': 'ENGC32', 'form:checkDocente': 'on' } };
+    const campos = montarBusca(herdado, { periodo: '2027.1' }, CURSO);
+    expect(campos['form:checkCodigo']).toBeUndefined();
+    expect(campos['form:checkDocente']).toBeUndefined();
+    expect(campos['form:checkCurso']).toBe('on');
+  });
+
   it('recusa período fora do formato', () => {
     expect(() => montarBusca(form, { periodo: '2027/1' }, CURSO)).toThrow(/2027\.1/);
   });
