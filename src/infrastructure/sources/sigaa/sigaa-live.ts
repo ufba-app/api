@@ -221,7 +221,7 @@ export class SigaaLive implements LiveSource {
 
   /**
    * Turmas ofertadas pela busca "Consultar Turma" do portal: portal, postback do menu e busca (3 requisições, em sequência).
-   * A busca é sempre travada no curso da pessoa (lido do portal e casado com a lista do formulário); a unidade é resolvida pelo
+   * A busca vem no curso da pessoa (lido do portal e casado com a lista do formulário), salvo quando `filtro.curso` pede outro; a unidade é resolvida pelo
    * nome contra a lista do formulário (ambígua ou desconhecida vira erro com os candidatos, sem enviar a busca).
    */
   consultarTurmas(ctx: SourceContext, filtro: FiltroTurmas): Promise<TurmasOfertadas> {
