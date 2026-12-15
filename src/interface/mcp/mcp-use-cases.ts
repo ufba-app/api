@@ -297,7 +297,7 @@ export class McpUseCasesImpl implements McpUseCases {
 
   async opcoesDeMatricula(p: McpPrincipal, i: OpcoesDeMatriculaInput) {
     if (!this.opcoes) throw new Error('As opções de matrícula não estão disponíveis neste servidor.');
-    return { opcoes: await this.opcoes.opcoes(quem(p), i.conta) };
+    return { opcoes: await this.opcoes.opcoes(quem(p), i.conta, i.natureza) };
   }
 
   async historicoOfertas(p: McpPrincipal, i: HistoricoOfertasInput) {

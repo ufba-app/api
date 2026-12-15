@@ -1,4 +1,4 @@
-import { classificarOfertas, type Classificacao } from '../../domain/academic/enrollment-options';
+import { classificarOfertas, filtrarPorNatureza, type Classificacao, type Natureza } from '../../domain/academic/enrollment-options';
 import type { Progress } from '../../domain/academic/progress';
 import type { SemestreDaMatriculaService } from '../calendar/enrollment-term';
 import { ConsultaService, type Quem } from '../live/consulta.service';
@@ -30,7 +30,7 @@ export class OpcoesDeMatriculaService {
     private readonly semestre?: SemestreDaMatriculaService,
   ) {}
 
-  async opcoes(quem: Quem, conta?: string): Promise<OpcoesDeMatricula> {
+  async opcoes(quem: Quem, conta?: string, natureza?: Natureza): Promise<OpcoesDeMatricula> {
     const alvo = (await this.semestre?.resolver()) ?? undefined;
     const oferta = await this.consulta.consultarTurmas(quem, conta, alvo ? { periodo: alvo } : {});
     const periodo = alvo ?? oferta.componentes[0]?.turmas[0]?.periodo ?? null;
@@ -51,8 +51,9 @@ export class OpcoesDeMatriculaService {
     }
     if (progress?.sameCurriculum === false) avisos.push('O seu histórico é de outro currículo que o ativo do curso: a situação de cada disciplina é uma estimativa.');
 
+    const classificadas = classificarOfertas(oferta.componentes, progress);
     return {
-      ...classificarOfertas(oferta.componentes, progress),
+      ...(natureza ? filtrarPorNatureza(classificadas, natureza) : classificadas),
       periodo,
       ofertaPublicada: true,
       horasQueFaltam: progress

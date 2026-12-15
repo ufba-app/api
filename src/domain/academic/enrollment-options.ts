@@ -55,6 +55,18 @@ export interface ProgressoParaOpcoes {
   complementary: readonly ComponentProgress[];
 }
 
+/** Mantém só uma natureza: os outros grupos ficam vazios e `indisponiveis` só traz a dela. `jaCumpridas` continua sendo o total. */
+export function filtrarPorNatureza<T>(c: Classificacao<T>, natureza: Natureza): Classificacao<T> {
+  return {
+    obrigatorias: natureza === 'obrigatoria' ? c.obrigatorias : [],
+    optativas: natureza === 'optativa' ? c.optativas : [],
+    complementares: natureza === 'complementar' ? c.complementares : [],
+    livres: natureza === 'livre' ? c.livres : [],
+    indisponiveis: c.indisponiveis.filter((i) => i.natureza === natureza),
+    jaCumpridas: c.jaCumpridas,
+  };
+}
+
 const NATUREZA = { REQUIRED: 'obrigatoria', ELECTIVE: 'optativa', COMPLEMENTARY: 'complementar' } as const;
 
 /**

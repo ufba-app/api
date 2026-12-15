@@ -281,7 +281,13 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
         'as escolhas. Use ANTES de montar uma grade ou quando perguntarem o que dá para pegar. Se `ofertaPublicada` for false, ' +
         'diga à pessoa que ainda não há oferta. A situação vem do histórico que a pessoa importou em "Vida acadêmica" (uma foto, ' +
         'não o SIGAA de agora); sem importação, nada é verificado e `avisos` diz isso. Só SIGAA. ' + AO_VIVO,
-      inputSchema: { conta: CONTA },
+      inputSchema: {
+        conta: CONTA,
+        natureza: z
+          .enum(['obrigatoria', 'optativa', 'complementar', 'livre'])
+          .optional()
+          .describe('Só esta natureza (os outros grupos vêm vazios). Sem ela, todas. Use quando a pessoa pedir só obrigatórias, só optativas etc.'),
+      },
     },
     (args) => run(() => uc.opcoesDeMatricula(p, args)),
   );

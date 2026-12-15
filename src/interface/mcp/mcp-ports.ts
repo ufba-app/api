@@ -114,6 +114,8 @@ export interface ConsultarTurmasInput extends FiltroTurmas {
 /** Sem filtros: o semestre é o da matrícula e o curso é o da pessoa. */
 export interface OpcoesDeMatriculaInput {
   conta?: string;
+  /** Só esta natureza (os outros grupos vêm vazios). */
+  natureza?: 'obrigatoria' | 'optativa' | 'complementar' | 'livre';
 }
 
 /** Disciplina pelo CÓDIGO. A janela é fixa: os 4 últimos semestres, até o seguinte ao atual. */

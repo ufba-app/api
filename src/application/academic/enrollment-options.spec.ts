@@ -42,6 +42,12 @@ describe('OpcoesDeMatriculaService', () => {
     expect(r.obrigatorias.map((o) => o.codigo)).toEqual(['ENGC32']);
   });
 
+  it('com `natureza`, só esse grupo vem preenchido', async () => {
+    const { servico } = montar({});
+    expect((await servico.opcoes(quem, undefined, 'optativa')).obrigatorias).toEqual([]);
+    expect((await servico.opcoes(quem, undefined, 'obrigatoria')).obrigatorias.map((o) => o.codigo)).toEqual(['ENGC32']);
+  });
+
   it('sem oferta publicada, só avisa', async () => {
     const r = await montar({ oferta: oferta(0) }).servico.opcoes(quem);
     expect(r).toMatchObject({ periodo: '2027.1', ofertaPublicada: false, obrigatorias: [], horasQueFaltam: null });

@@ -1,4 +1,4 @@
-import { classificarOfertas } from './enrollment-options';
+import { classificarOfertas, filtrarPorNatureza } from './enrollment-options';
 import type { ComponentProgress } from './progress';
 
 const cp = (code: string, nature: ComponentProgress['nature'], state: ComponentProgress['state'], extra: Partial<ComponentProgress> = {}): ComponentProgress => ({
@@ -70,5 +70,28 @@ describe('classificarOfertas', () => {
     expect(s.livres.every((o) => o.situacao === 'nao_verificado')).toBe(true);
     expect(s.obrigatorias).toEqual([]);
     expect(s.indisponiveis).toEqual([]);
+  });
+});
+
+describe('filtrarPorNatureza', () => {
+  const todas = classificarOfertas(
+    of('ENG1', 'ENG4', 'OPT1', 'OPT2', 'MAT9'),
+    {
+      required: [cp('ENG1', 'REQUIRED', 'AVAILABLE'), cp('ENG4', 'REQUIRED', 'BLOCKED', { missingPrerequisites: ['ENG1'] })],
+      electives: [cp('OPT1', 'ELECTIVE', 'AVAILABLE'), cp('OPT2', 'ELECTIVE', 'BLOCKED')],
+      complementary: [],
+    },
+  );
+
+  it('deixa só a natureza pedida e as indisponíveis dela', () => {
+    const o = filtrarPorNatureza(todas, 'optativa');
+    expect(o.optativas.map((x) => x.codigo)).toEqual(['OPT1']);
+    expect(o.obrigatorias).toEqual([]);
+    expect(o.livres).toEqual([]);
+    expect(o.indisponiveis.map((x) => x.codigo)).toEqual(['OPT2']);
+    const ob = filtrarPorNatureza(todas, 'obrigatoria');
+    expect(ob.obrigatorias.map((x) => x.codigo)).toEqual(['ENG1']);
+    expect(ob.indisponiveis.map((x) => x.codigo)).toEqual(['ENG4']);
+    expect(filtrarPorNatureza(todas, 'livre').livres.map((x) => x.codigo)).toEqual(['MAT9']);
   });
 });
