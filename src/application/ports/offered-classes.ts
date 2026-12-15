@@ -80,3 +80,26 @@ export interface TurmaDetalhe {
   /** Vagas reservadas por curso, como o SIGAA as mostra em "Ingressantes/Demais": `(0/40)` = 0 para ingressantes, 40 para os demais. */
   vagasReservadas: { curso: string; ingressantes: number; demais: number }[];
 }
+
+export interface OfertaDoSemestre {
+  periodo: string;
+  ofertada: boolean;
+  turmas: number;
+  /** Soma das capacidades das turmas. */
+  capacidade: number;
+  /** Códigos de horário distintos ("24N12"). */
+  horarios: string[];
+}
+
+/** Como uma disciplina foi ofertada nos últimos semestres (sempre no curso da pessoa). */
+export interface HistoricoOfertas {
+  disciplina: { codigo: string; nome: string | null };
+  /** Do mais recente para o mais antigo. */
+  semestres: OfertaDoSemestre[];
+  resumo: {
+    consultados: number;
+    comOferta: number;
+    /** O padrão DENTRO da janela consultada, não uma garantia para os próximos semestres. */
+    periodicidade: 'todo_semestre' | 'so_primeiro_semestre' | 'so_segundo_semestre' | 'irregular' | 'nunca_ofertada';
+  };
+}
