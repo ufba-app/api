@@ -25,7 +25,11 @@ describe('grade_exemplo (teste da tela)', () => {
     expect(resources.map((r) => r.uri)).toContain(GRADE_URI);
     const { contents } = await c.readResource({ uri: GRADE_URI });
     expect(contents[0]).toMatchObject({ uri: GRADE_URI, mimeType: MCP_APP_MIME });
-    expect(String((contents[0] as { text: string }).text)).toContain('ENGC32');
+    const pagina = String((contents[0] as { text: string }).text);
+    // O aperto de mão do MCP Apps: sem ele o cliente não entrega os dados à tela.
+    expect(pagina).toContain('ui/initialize');
+    expect(pagina).toContain('ui/notifications/initialized');
+    expect(pagina).toContain('ui/notifications/tool-result');
   });
 
   it('a chamada devolve texto (para cliente sem tela) e os dados estruturados', async () => {
