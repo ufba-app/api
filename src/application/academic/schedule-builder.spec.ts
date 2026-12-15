@@ -56,7 +56,7 @@ describe('MontarGradeService', () => {
     expect(g.aulas.map((a) => `${a.dia} ${a.inicio} ${a.codigo}`)).toEqual(['2 18:30 A1', '4 18:30 A1']);
     // B1 só cabe pela turma 02 (a 01 bate com A1); C1 bate sempre; D1 está bloqueada e não é opção.
     expect(g.opcoesQueCabem.obrigatorias.map((o) => [o.codigo, o.turmas.map((t) => t.turmaId)])).toEqual([['B1', ['b-2']]]);
-    expect(g.semTurmaQueCaiba).toEqual(['C1']);
+    expect(g.semTurmaQueCaiba).toEqual([{ codigo: 'C1', nome: 'Gama (bate sempre)' }]);
   });
 
   it('duas turmas que batem: lista o choque com as disciplinas, dia e hora', async () => {

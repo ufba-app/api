@@ -46,7 +46,7 @@ export interface GradeMontada {
   /** Disciplinas que ainda cabem na escolha, por natureza (só as que a pessoa pode cursar). */
   opcoesQueCabem: { obrigatorias: OpcaoQueCabe[]; optativas: OpcaoQueCabe[]; complementares: OpcaoQueCabe[]; livres: OpcaoQueCabe[] };
   /** Disciplinas que a pessoa pode cursar mas cujas turmas batem todas com a escolha. */
-  semTurmaQueCaiba: string[];
+  semTurmaQueCaiba: { codigo: string; nome: string }[];
   avisos: string[];
 }
 
@@ -116,14 +116,14 @@ export class MontarGradeService {
     const cargasEscolhidas = achadas.map((a) => cargas.get(a.codigo) ?? null);
     const cargaTotal = cargasEscolhidas.length > 0 && cargasEscolhidas.every((c) => c !== null) ? cargasEscolhidas.reduce<number>((s, c) => s + (c ?? 0), 0) : null;
 
-    const semTurmaQueCaiba: string[] = [];
+    const semTurmaQueCaiba: { codigo: string; nome: string }[] = [];
     const cabem = (opcoes: Opcao<TurmaOfertada>[]): OpcaoQueCabe[] =>
       opcoes
         .filter((o) => !codigosEscolhidos.has(o.codigo))
         .flatMap((o) => {
           const turmas = o.turmas.filter((t) => encaixe(paraGrade(o, t), escolha).cabe);
           if (turmas.length === 0) {
-            semTurmaQueCaiba.push(o.codigo);
+            semTurmaQueCaiba.push({ codigo: o.codigo, nome: o.nome });
             return [];
           }
           return [{ codigo: o.codigo, nome: o.nome, semestreSugerido: o.semestreSugerido, atrasada: o.atrasada, refazer: o.refazer, turmas: turmas.map((t) => ({ turmaId: t.turmaId, turma: t.turma, horario: t.horario?.codigo ?? null, local: t.local })) }];
