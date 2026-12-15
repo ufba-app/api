@@ -75,4 +75,6 @@ export abstract class CalendarLogRepository {
   abstract knownTerms(): Promise<string[]>;
   /** O PUBLISHED mais recente de cada semestre. */
   abstract listPublished(): Promise<CalendarLogRow[]>;
+  /** O melhor log com contrato de cada semestre (PUBLISHED ou NOT_VERIFIED; o PUBLISHED ganha). Para quem só precisa das datas. */
+  abstract listWithContract(): Promise<CalendarLogRow[]>;
 }

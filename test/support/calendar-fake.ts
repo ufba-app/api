@@ -66,6 +66,15 @@ export class InMemoryCalendarLogs extends CalendarLogRepository {
   async knownTerms() {
     return this.rows.map((r) => r.term).filter((t): t is string => t !== null);
   }
+  async listWithContract() {
+    const best = new Map<string, CalendarLogRow>();
+    for (const r of [...this.rows].reverse()) {
+      if (!r.term || !r.contract || (r.status !== 'PUBLISHED' && r.status !== 'NOT_VERIFIED')) continue;
+      const atual = best.get(r.term);
+      if (!atual || (atual.status !== 'PUBLISHED' && r.status === 'PUBLISHED')) best.set(r.term, r);
+    }
+    return [...best.values()];
+  }
   async listPublished() {
     const latest = new Map<string, CalendarLogRow>();
     for (const r of [...this.rows].reverse()) if (r.status === 'PUBLISHED' && r.term && !latest.has(r.term)) latest.set(r.term, r);

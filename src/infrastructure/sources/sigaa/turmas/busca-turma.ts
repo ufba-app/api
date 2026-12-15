@@ -136,6 +136,8 @@ export function resolverCursoDaPessoa(cursos: Opcao[], cursoDoPortal: string): O
 /** Campos do POST de busca: os do navegador sem mexer em nada, o curso da pessoa e cada filtro com a caixa que o liga. */
 export function montarBusca(form: FormularioBusca, filtro: FiltroTurmas, cursoId: string): Record<string, string> {
   const campos = { ...form.campos };
+  // A página de resultado devolve o formulário com os filtros da busca anterior ainda marcados: parte-se sempre de todos desligados.
+  for (const nome of Object.keys(campos)) if (nome.startsWith('form:check')) delete campos[nome];
   const ligar = (check: string) => {
     campos[`form:${check}`] = 'on';
   };

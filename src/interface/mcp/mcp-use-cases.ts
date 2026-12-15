@@ -1,4 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { SemestreDaMatriculaService } from '../../application/calendar/enrollment-term';
 import { ConsultaService, EntregaInvalidaError, FonteNaoConectadaError, type Quem } from '../../application/live/consulta.service';
 import { DownloadLinks } from '../../application/live/download-links';
 import { EntregaService } from '../../application/live/entrega.service';
@@ -97,6 +98,8 @@ export class McpUseCasesImpl implements McpUseCases {
     private readonly entrega: EntregaService,
     /** Ausente quando o servidor não tem credenciais Google: as ferramentas de e-mail respondem mensagem fixa. */
     @Optional() private readonly gmail?: GmailService,
+    /** Em que semestre a matrícula olha (calendário acadêmico). Ausente: o leitor usa a regra de reserva. */
+    @Optional() private readonly semestre?: SemestreDaMatriculaService,
   ) {}
 
   async buscarEmails(p: McpPrincipal, i: BuscarEmailsInput) {
@@ -290,7 +293,8 @@ export class McpUseCasesImpl implements McpUseCases {
   }
 
   async historicoOfertas(p: McpPrincipal, i: HistoricoOfertasInput) {
-    return { historico: await this.consulta.historicoOfertas(quem(p), i.conta, { disciplina: i.disciplina }) };
+    const ate = (await this.semestre?.resolver()) ?? undefined;
+    return { historico: await this.consulta.historicoOfertas(quem(p), i.conta, { disciplina: i.disciplina, ate }) };
   }
 
   async verTurma(p: McpPrincipal, i: VerTurmaInput) {

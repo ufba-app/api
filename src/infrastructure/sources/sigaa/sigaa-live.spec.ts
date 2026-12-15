@@ -356,6 +356,32 @@ describe('SigaaLive', () => {
       expect(h.resumo).toEqual({ consultados: 4, comOferta: 2, periodicidade: 'so_primeiro_semestre' });
     });
 
+    it('com `ate` (semestre da matrícula) sem oferta publicada: confere o curso inteiro e avisa', async () => {
+      const { live, reqs, posts } = montarHistorico();
+      const h = await live.historicoOfertas(ctx, { disciplina: 'ENGC32', ate: '2027.2' });
+      expect(h.semestres.map((x) => x.periodo)).toEqual(['2027.2', '2027.1', '2026.2', '2026.1']);
+      // 2 (portal, menu) + 4 semestres + 1 busca do curso inteiro (sem disciplina) no semestre da matrícula.
+      expect(reqs).toHaveLength(2 + 4 + 1);
+      expect(posts.at(-1)!.fields['form:checkCodigo']).toBeUndefined(); // a busca do curso inteiro não leva o filtro da anterior
+      expect(posts.at(-1)!.fields['form:inputAno'] + '.' + posts.at(-1)!.fields['form:inputPeriodo']).toBe('2027.2');
+      expect(h.semestreDaMatricula).toEqual({ periodo: '2027.2', ofertaPublicada: false });
+      expect(h.aviso).toBe('Ainda não há oferta de turmas publicada para 2027.2.');
+    });
+
+    it('semestre da matrícula sem a disciplina, mas com oferta do curso: sem aviso', async () => {
+      const { live } = montar({
+        get: { [PORTAL]: fixtureTurmas('portal-menu.html') },
+        postback: (path, fields) => {
+          if (path === PORTAL) return semOferta;
+          // A busca do curso inteiro (sem código de disciplina marcado) acha turmas; a da disciplina, não.
+          return fields['form:checkCodigo'] === 'on' ? semOferta : comOferta;
+        },
+      });
+      const h = await live.historicoOfertas(ctx, { disciplina: 'ENGC32', ate: '2027.1' });
+      expect(h.semestreDaMatricula).toEqual({ periodo: '2027.1', ofertaPublicada: true });
+      expect(h.aviso).toBeUndefined();
+    });
+
     it('nome em vez de código: erro sem requisição', async () => {
       const { live, reqs } = montarHistorico();
       await expect(live.historicoOfertas(ctx, { disciplina: 'Análise de Circuitos' })).rejects.toMatchObject({ code: 'UNSUPPORTED_SCOPE' });
