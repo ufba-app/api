@@ -218,7 +218,18 @@ export class SigaaLive implements LiveSource {
       const menu = parse(() => parseMenuConsultarTurma(portal));
       const cursoDoPortal = parseCursoDoPortal(portal);
       const formHtml = await s.postback(PORTAL_PATH, menu);
-      const form = parse(() => parseFormularioBusca(formHtml));
+      const form = parse(() => {
+        try {
+          return parseFormularioBusca(formHtml);
+        } catch (e) {
+          // Só a impressão digital da página (tamanho, título, marcas), nunca o corpo nem o ViewState.
+          log.warn(
+            `consultar_turmas: a página depois do menu não é o formulário; recebida: ${impressaoDaPagina(formHtml)} ` +
+              `form=${formHtml.includes('id="form"')} buscar=${formHtml.includes('buttonBuscar')} busca=${formHtml.includes('busca_turma')}`,
+          );
+          throw e;
+        }
+      });
       let campos: Record<string, string>;
       try {
         if (!cursoDoPortal) throw new OpcaoInvalidaError('Não encontrei o seu curso no portal do SIGAA.');
