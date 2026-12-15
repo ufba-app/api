@@ -99,6 +99,11 @@ describe('resolverOpcao / montarBusca', () => {
     expect(campos['form:checkUnidade']).toBeUndefined();
   });
 
+  it('usa o curso pedido no lugar do padrão, e o padrão quando não há pedido', () => {
+    expect(montarBusca(form, { curso: 'engenharia da computacao' }, '999')['form:selectCurso']).toBe('1876880');
+    expect(montarBusca(form, {}, CURSO)['form:selectCurso']).toBe(CURSO);
+  });
+
   it('usa o nome da disciplina quando não parece um código', () => {
     const campos = montarBusca(form, { disciplina: 'circuitos' }, CURSO);
     expect(campos).toMatchObject({ 'form:checkDisciplina': 'on', 'form:inputNomeDisciplina': 'circuitos' });

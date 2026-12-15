@@ -1,9 +1,11 @@
 /** Turmas ofertadas (busca "Consultar Turma" do SIGAA, de dentro do portal). Leitura ao vivo: nada é gravado. */
 
-/** O curso NÃO é filtro: a busca é sempre travada no curso da pessoa, lido do portal dela. */
+/** Padrão: o curso da pessoa (lido do portal). `curso` escolhe outro curso, pelo nome ou parte, quando for pedido. */
 export interface FiltroTurmas {
   /** "2027.1". Padrão: o que o formulário do SIGAA traz preenchido (o semestre atual). */
   periodo?: string;
+  /** Nome (ou parte) de outro curso. Padrão: o curso da pessoa. */
+  curso?: string;
   /** Nome (ou parte) da unidade (departamento, coordenação). */
   unidade?: string;
   /** Código ("ENGC32") ou nome da disciplina. */
