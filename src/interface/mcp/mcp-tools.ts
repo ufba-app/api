@@ -5,6 +5,7 @@ import { CONNECT_PROMPT_NAME, CONNECT_PROMPT_TEXT } from '../../application/memo
 import { memoryInstructionsFor } from '../../application/memory/memory-proxy';
 import { isWebChatClient } from '../../application/memory/connect-guide';
 import { registerAcademicTools } from './academic-tools';
+import { registerGradeApp } from './grade-app';
 import { registerClinicaTools } from './clinica-tools';
 import {
   PERMISSAO_AGENDA,
@@ -77,6 +78,7 @@ export const FERRAMENTAS = [
   'ver_turma',
   'historico_ofertas',
   'opcoes_de_matricula',
+  'grade_exemplo',
   'baixar_anexo',
 ] as const;
 
@@ -448,6 +450,7 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
   registerPermissionedTool(p, 'moodle.assignment_write', () => registerEntregaTools(server, uc, p));
 
   if (academic) registerAcademicTools(server, academic, p);
+  registerGradeApp(server);
 
   if (p.siasb && clinica) {
     registerClinicaTools(server, clinica, p);
