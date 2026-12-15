@@ -17,6 +17,12 @@ export class StubMcpUseCases implements McpUseCases {
   async verForum() {
     return { discussoes: [] };
   }
+  async consultarTurmas() {
+    return { turmas: { total: 0, truncado: false, componentes: [] } };
+  }
+  async verTurma() {
+    return { turma: null };
+  }
   async verAviso() {
     return { aviso: null };
   }

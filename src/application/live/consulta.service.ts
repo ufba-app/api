@@ -3,6 +3,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { DriveDownloader } from '../ports/drive-downloader';
 import type { ClassSchedule } from '../../domain/academic/class-schedule';
 import type { AttachmentContent } from '../ports/attachment-reader';
+import type { FiltroTurmas, TurmaDetalhe, TurmasOfertadas } from '../ports/offered-classes';
 import type { DriveFileInfo, DriveFolderEntry } from '../ports/drive-downloader';
 import type {
   AgendaSigaa,
@@ -243,6 +244,24 @@ export class ConsultaService {
       throw new FonteSemLeituraError('SIGAA: frequência não disponível nesta fonte');
     }
     return this.com(quem, 'SIGAA', conta, (s, ctx) => s.frequencia!(ctx));
+  }
+
+  /** Turmas ofertadas (busca "Consultar Turma"). Só o SIGAA tem (fonte fixa). */
+  async consultarTurmas(quem: Quem, conta: string | undefined, filtro: FiltroTurmas): Promise<TurmasOfertadas> {
+    const source = this.sources.get('SIGAA');
+    if (source && !source.consultarTurmas) {
+      throw new FonteSemLeituraError('SIGAA: consulta de turmas não disponível nesta fonte');
+    }
+    return this.com(quem, 'SIGAA', conta, (s, ctx) => s.consultarTurmas!(ctx, filtro));
+  }
+
+  /** Painel de UMA turma ofertada. Só o SIGAA tem (fonte fixa). */
+  async verTurma(quem: Quem, conta: string | undefined, turmaId: string): Promise<TurmaDetalhe> {
+    const source = this.sources.get('SIGAA');
+    if (source && !source.verTurma) {
+      throw new FonteSemLeituraError('SIGAA: detalhe de turma não disponível nesta fonte');
+    }
+    return this.com(quem, 'SIGAA', conta, (s, ctx) => s.verTurma!(ctx, turmaId));
   }
 
   baixar(quem: Quem, provider: Provider, conta: string | undefined, ref: string): Promise<AttachmentContent> {
