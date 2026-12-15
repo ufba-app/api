@@ -1,0 +1,85 @@
+import type { Progress } from '../../domain/academic/progress';
+import type { SemestreDaMatriculaService } from '../calendar/enrollment-term';
+import type { ConsultaService } from '../live/consulta.service';
+import type { TurmaOfertada, TurmasOfertadas } from '../ports/offered-classes';
+import { AcademicNotReadyError } from './academic-reader';
+import { MontarGradeService } from './schedule-builder';
+
+const turma = (id: string, n: string, codigo: string, blocos: [number, string, string][]): TurmaOfertada => ({
+  turmaId: id,
+  turma: n,
+  periodo: '2027.1',
+  docentes: [],
+  tipo: 'REGULAR',
+  modalidade: 'Presencial',
+  situacao: 'ABERTA',
+  local: 'ENG',
+  vagas: null,
+  horario: { codigo: codigo, periodoLetivo: { inicio: '2027-03-15', fim: '2027-07-22' }, blocos: blocos.map(([dia, inicio, fim]) => ({ dia, inicio, fim })) },
+});
+const seg = [2, '18:30', '20:20'] as [number, string, string];
+const qua = [4, '18:30', '20:20'] as [number, string, string];
+const ter = [3, '10:40', '12:30'] as [number, string, string];
+
+const oferta: TurmasOfertadas = {
+  total: 5,
+  truncado: false,
+  componentes: [
+    { codigo: 'A1', nome: 'Alfa', turmas: [turma('a-1', '01', '24N12', [seg, qua])] },
+    { codigo: 'B1', nome: 'Beta', turmas: [turma('b-1', '01', '24N12', [seg]), turma('b-2', '02', '3M34', [ter])] },
+    { codigo: 'C1', nome: 'Gama (bate sempre)', turmas: [turma('c-1', '01', '2N12', [seg])] },
+    { codigo: 'D1', nome: 'Delta (bloqueada)', turmas: [turma('d-1', '01', '3M34', [ter])] },
+  ],
+};
+const cp = (code: string, nature: string, state: string, extra = {}) => ({ code, name: code, hours: 60, nature, term: 4, state, via: [], missingPrerequisites: [], prerequisiteUnverifiable: false, late: false, toRedo: false, ...extra });
+const progresso = {
+  sameCurriculum: true,
+  required: [cp('A1', 'REQUIRED', 'AVAILABLE'), cp('B1', 'REQUIRED', 'AVAILABLE'), cp('C1', 'REQUIRED', 'AVAILABLE'), cp('D1', 'REQUIRED', 'BLOCKED', { missingPrerequisites: ['X9'] })],
+  electives: [],
+  complementary: [],
+  hours: { required: { remaining: 0 }, elective: { remaining: 0 }, complementary: { remaining: 0 } },
+} as unknown as Progress;
+
+const montar = (o: { oferta?: TurmasOfertadas; progress?: Progress | Error } = {}) =>
+  new MontarGradeService(
+    { consultarTurmas: async () => o.oferta ?? oferta } as unknown as ConsultaService,
+    { progress: async () => (o.progress instanceof Error ? Promise.reject(o.progress) : { progress: o.progress ?? progresso }) },
+    { resolver: async () => '2027.1' } as unknown as SemestreDaMatriculaService,
+  );
+const quem = { userId: 'u1' };
+
+describe('MontarGradeService', () => {
+  it('uma escolha sem choque: semana, carga e o que ainda cabe', async () => {
+    const g = await montar().montar(quem, undefined, ['a-1']);
+    expect(g).toMatchObject({ periodo: '2027.1', ofertaPublicada: true, semConflitos: true, cargaTotal: 60, naoEncontradas: [] });
+    expect(g.turmas).toEqual([{ turmaId: 'a-1', codigo: 'A1', nome: 'Alfa', turma: '01', local: 'ENG', horario: '24N12', carga: 60 }]);
+    expect(g.aulas.map((a) => `${a.dia} ${a.inicio} ${a.codigo}`)).toEqual(['2 18:30 A1', '4 18:30 A1']);
+    // B1 só cabe pela turma 02 (a 01 bate com A1); C1 bate sempre; D1 está bloqueada e não é opção.
+    expect(g.opcoesQueCabem.obrigatorias.map((o) => [o.codigo, o.turmas.map((t) => t.turmaId)])).toEqual([['B1', ['b-2']]]);
+    expect(g.semTurmaQueCaiba).toEqual(['C1']);
+  });
+
+  it('duas turmas que batem: lista o choque com as disciplinas, dia e hora', async () => {
+    const g = await montar().montar(quem, undefined, ['a-1', 'b-1']);
+    expect(g.semConflitos).toBe(false);
+    expect(g.conflitos).toEqual([expect.objectContaining({ dia: 2, inicio: '18:30', fim: '20:20', a: expect.objectContaining({ codigo: 'A1' }), b: expect.objectContaining({ codigo: 'B1' }) })]);
+  });
+
+  it('avisa turma desconhecida, disciplina repetida e bloqueada escolhida', async () => {
+    const g = await montar().montar(quem, undefined, ['b-1', 'b-2', 'd-1', 'zzz']);
+    expect(g.naoEncontradas).toEqual(['zzz']);
+    expect(g.avisos).toEqual(expect.arrayContaining([expect.stringContaining('mesma disciplina'), expect.stringContaining('D1 está bloqueada: faltam X9'), expect.stringContaining('zzz')]));
+  });
+
+  it('sem histórico importado: avisa, e a carga fica desconhecida', async () => {
+    const g = await montar({ progress: new AcademicNotReadyError('NEVER_IMPORTED') }).montar(quem, undefined, ['a-1']);
+    expect(g.cargaTotal).toBeNull();
+    expect(g.avisos[0]).toContain('importou o seu histórico');
+  });
+
+  it('sem oferta publicada, só avisa', async () => {
+    const g = await montar({ oferta: { total: 0, truncado: false, componentes: [] } }).montar(quem, undefined, ['a-1']);
+    expect(g).toMatchObject({ ofertaPublicada: false, turmas: [], aulas: [] });
+    expect(g.avisos).toEqual(['Ainda não há oferta de turmas publicada para 2027.1.']);
+  });
+});

@@ -5,7 +5,6 @@ import { CONNECT_PROMPT_NAME, CONNECT_PROMPT_TEXT } from '../../application/memo
 import { memoryInstructionsFor } from '../../application/memory/memory-proxy';
 import { isWebChatClient } from '../../application/memory/connect-guide';
 import { registerAcademicTools } from './academic-tools';
-import { registerGradeApp } from './grade-app';
 import { registerClinicaTools } from './clinica-tools';
 import {
   PERMISSAO_AGENDA,
@@ -78,7 +77,7 @@ export const FERRAMENTAS = [
   'ver_turma',
   'historico_ofertas',
   'opcoes_de_matricula',
-  'grade_exemplo',
+  'montar_grade',
   'baixar_anexo',
 ] as const;
 
@@ -270,6 +269,28 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
   );
 
   server.registerTool(
+    'montar_grade',
+    {
+      title: 'Montar grade de horário',
+      annotations: { title: 'Montar grade de horário', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      description:
+        'Monta a GRADE de horário do semestre da matrícula (calendário acadêmico; sem parâmetro de período) a partir das turmas que ' +
+        'a pessoa escolheu: `turmaIds` (do `turmaId` de `consultar_turmas` ou `opcoes_de_matricula`, até 12). Confere os CHOQUES de ' +
+        'horário (`conflitos`, cada um com disciplinas, dia e hora; `semConflitos`), lista a semana em `aulas` (dia 1 domingo ... 7 ' +
+        'sábado, ordenadas, prontas para desenhar um calendário), soma a `cargaTotal` quando todas são conhecidas e mostra o que ' +
+        'AINDA CABE em `opcoesQueCabem` (só as disciplinas que ela pode cursar, por natureza, com as turmas que não batem) e ' +
+        '`semTurmaQueCaiba` (as que ela pode cursar mas todas as turmas batem). `avisos` traz bloqueadas, em curso, turmas fora da ' +
+        'oferta e disciplina repetida. Chame de novo a cada troca de turma. Para MOSTRAR a grade, publique um calendário semanal ' +
+        'com `aulas` (por exemplo, como artefato), marcando os choques; se não puder, descreva por dia e hora. Só SIGAA. ' + AO_VIVO,
+      inputSchema: {
+        conta: CONTA,
+        turmaIds: z.array(z.string()).min(1).max(12).describe('`turmaId` das turmas escolhidas (uma por disciplina).'),
+      },
+    },
+    (args) => run(() => uc.montarGrade(p, args)),
+  );
+
+  server.registerTool(
     'opcoes_de_matricula',
     {
       title: 'Opções de matrícula',
@@ -450,7 +471,6 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
   registerPermissionedTool(p, 'moodle.assignment_write', () => registerEntregaTools(server, uc, p));
 
   if (academic) registerAcademicTools(server, academic, p);
-  registerGradeApp(server);
 
   if (p.siasb && clinica) {
     registerClinicaTools(server, clinica, p);

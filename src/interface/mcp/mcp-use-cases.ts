@@ -1,5 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { OpcoesDeMatriculaService } from '../../application/academic/enrollment-options';
+import { MontarGradeService } from '../../application/academic/schedule-builder';
 import { SemestreDaMatriculaService } from '../../application/calendar/enrollment-term';
 import { ConsultaService, EntregaInvalidaError, FonteNaoConectadaError, type Quem } from '../../application/live/consulta.service';
 import { DownloadLinks } from '../../application/live/download-links';
@@ -20,6 +21,7 @@ import type {
   ListarCursosInput,
   McpPrincipal,
   McpUseCases,
+  MontarGradeInput,
   OpcoesDeMatriculaInput,
   PostarForumInput,
   PrazosInput,
@@ -103,6 +105,7 @@ export class McpUseCasesImpl implements McpUseCases {
     /** Em que semestre a matrícula olha (calendário acadêmico). Ausente: o leitor usa a regra de reserva. */
     @Optional() private readonly semestre?: SemestreDaMatriculaService,
     @Optional() private readonly opcoes?: OpcoesDeMatriculaService,
+    @Optional() private readonly grade?: MontarGradeService,
   ) {}
 
   async buscarEmails(p: McpPrincipal, i: BuscarEmailsInput) {
@@ -293,6 +296,11 @@ export class McpUseCasesImpl implements McpUseCases {
   async consultarTurmas(p: McpPrincipal, i: ConsultarTurmasInput) {
     const { conta, ...filtro } = i;
     return { turmas: await this.consulta.consultarTurmas(quem(p), conta, filtro) };
+  }
+
+  async montarGrade(p: McpPrincipal, i: MontarGradeInput) {
+    if (!this.grade) throw new Error('A montagem de grade não está disponível neste servidor.');
+    return { grade: await this.grade.montar(quem(p), i.conta, i.turmaIds) };
   }
 
   async opcoesDeMatricula(p: McpPrincipal, i: OpcoesDeMatriculaInput) {
