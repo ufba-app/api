@@ -17,20 +17,54 @@ const AULAS = [
   { dia: 3, linha: 7, duracao: 1, nome: 'MATA58', local: 'PAF 1', cor: 'c' },
 ];
 
-/** Página estática do TESTE da tela: só prova que o cliente renderiza MCP Apps. A tela de verdade recebe os dados da ferramenta. */
-function html(): string {
-  const celulas = HORAS.map((h, l) => {
-    const linha = DIAS.map((_, d) => {
-      const a = AULAS.find((x) => x.dia === d + 1 && x.linha === l);
-      return a ? `<td class="aula ${a.cor}"><b>${a.nome}</b><small>${a.local}</small></td>` : '<td></td>';
+/**
+ * Página do TESTE da tela. Faz o aperto de mão do MCP Apps (`ui/initialize` + `ui/notifications/initialized`): sem ele o cliente não
+ * entrega os dados nem, em vários clientes, mostra a tela. Ao receber o resultado da ferramenta (`ui/notifications/tool-result`),
+ * desenha o calendário a partir de `structuredContent.aulas`. Até lá, mostra "Aguardando dados do servidor...".
+ */
+const SCRIPT = `
+var DIAS = ${JSON.stringify(DIAS)}, HORAS = ${JSON.stringify(HORAS)};
+var raiz = document.getElementById('raiz'), estado = document.getElementById('estado');
+var nextId = 0, pendentes = {};
+function enviar(msg) { window.parent.postMessage(msg, '*'); }
+function pedir(method, params) {
+  var id = ++nextId;
+  return new Promise(function (ok) { pendentes[id] = ok; enviar({ jsonrpc: '2.0', id: id, method: method, params: params }); });
+}
+function altura() { enviar({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { height: document.documentElement.scrollHeight } }); }
+function desenhar(aulas) {
+  var linhas = HORAS.map(function (h, l) {
+    var tds = DIAS.map(function (_, d) {
+      var a = aulas.filter(function (x) { return x.dia === d + 1 && x.linha === l; })[0];
+      return a ? '<td class="aula ' + a.cor + '"><b>' + a.nome + '</b><small>' + a.local + '</small></td>' : '<td></td>';
     }).join('');
-    return `<tr><th>${h}</th>${linha}</tr>`;
+    return '<tr><th>' + h + '</th>' + tds + '</tr>';
   }).join('');
+  raiz.innerHTML = '<table><thead><tr><th></th>' + DIAS.map(function (d) { return '<th>' + d + '</th>'; }).join('') + '</tr></thead><tbody>' + linhas + '</tbody></table>';
+  estado.textContent = 'dados recebidos do servidor';
+  altura();
+}
+window.addEventListener('message', function (e) {
+  var m = e.data;
+  if (!m || m.jsonrpc !== '2.0') return;
+  if (m.id !== undefined && pendentes[m.id]) { pendentes[m.id](m.result); delete pendentes[m.id]; return; }
+  if (m.method === 'ui/notifications/tool-result' && m.params && m.params.structuredContent) desenhar(m.params.structuredContent.aulas || []);
+});
+estado.textContent = 'conectando ao cliente...';
+pedir('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'ufba-grade', version: '0.1.0' }, appCapabilities: {} }).then(function () {
+  enviar({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
+  estado.textContent = 'conectado; aguardando dados do servidor...';
+  altura();
+});
+`;
+
+function html(): string {
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Grade (teste)</title><style>
 :root{color-scheme:light dark;font-family:system-ui,sans-serif}
 body{margin:0;padding:12px}
-h1{font-size:14px;margin:0 0 8px}
+h1{font-size:14px;margin:0 0 2px}
+#estado{font-size:11px;opacity:.7;margin:0 0 8px}
 table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:12px}
 th,td{border:1px solid color-mix(in srgb,currentColor 18%,transparent);padding:4px;height:34px;text-align:center}
 thead th{font-weight:600}
@@ -38,9 +72,9 @@ tbody th{width:52px;font-weight:400;opacity:.7}
 td.aula{border:0;color:#111}
 td.aula b{display:block}td.aula small{opacity:.75}
 .a{background:#9ec5fe}.b{background:#a3e4b4}.c{background:#ffd48a}
-</style></head><body><h1>Grade de exemplo (teste da tela)</h1>
-<table><thead><tr><th></th>${DIAS.map((d) => `<th>${d}</th>`).join('')}</tr></thead><tbody>${celulas}</tbody></table>
-</body></html>`;
+</style></head><body><h1>Grade de exemplo (teste da tela)</h1><p id="estado">carregando...</p>
+<div id="raiz">Aguardando dados do servidor...</div>
+<script>${SCRIPT}</script></body></html>`;
 }
 
 /**
