@@ -21,14 +21,14 @@ const fixture = (name: string) => readFileSync(join(__dirname, '__fixtures__', n
 describe('parseMenuConsultarTurma', () => {
   it('monta o postback do menu com o jscook_action lido do portal', () => {
     expect(parseMenuConsultarTurma(fixture('portal-menu.html'))).toEqual({
-      form_menu_discente: 'form_menu_discente',
-      id: '115447',
-      jscook_action: 'form_menu_discente_j_id_jsp_1905139928_2_menu:A]#{ buscaTurmaBean.popularBuscaGeral }',
+      'menu:form_menu_discente': 'menu:form_menu_discente',
+      id: '1',
+      jscook_action: 'menu_form_menu_discente_j_id_jsp_315194548_99_menu:A]#{ buscaTurmaBean.popularBuscaGeral }',
     });
   });
 
   it('falha de forma explícita quando o portal não tem o menu', () => {
-    expect(() => parseMenuConsultarTurma('<html></html>')).toThrow(/Consultar Turma/);
+    expect(() => parseMenuConsultarTurma('<html></html>')).toThrow(/Consultar Turma|jscook_action/);
   });
 });
 

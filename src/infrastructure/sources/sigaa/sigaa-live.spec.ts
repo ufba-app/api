@@ -304,7 +304,7 @@ describe('SigaaLive', () => {
       const { live, reqs, posts } = montarBusca();
       const r = await live.consultarTurmas(ctx, { periodo: '2027.1' });
       expect(reqs).toEqual([`GET ${PORTAL}`, `POST ${PORTAL}`, `POST ${BUSCA_TURMA}`]);
-      expect(posts[0].fields).toMatchObject({ form_menu_discente: 'form_menu_discente', jscook_action: expect.stringContaining('buscaTurmaBean.popularBuscaGeral') });
+      expect(posts[0].fields).toMatchObject({ 'menu:form_menu_discente': 'menu:form_menu_discente', jscook_action: expect.stringContaining('buscaTurmaBean.popularBuscaGeral') });
       expect(posts[1].fields).toMatchObject({
         'form:checkCurso': 'on',
         'form:selectCurso': '1876880',
