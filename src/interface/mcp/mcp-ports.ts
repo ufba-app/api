@@ -111,6 +111,14 @@ export interface ConsultarTurmasInput extends FiltroTurmas {
   conta?: string;
 }
 
+/** Disciplina pelo CÓDIGO; `semestres` (padrão 6, máx. 8) contados para trás a partir de `ate` (padrão: o semestre seguinte ao atual). */
+export interface HistoricoOfertasInput {
+  conta?: string;
+  disciplina: string;
+  semestres?: number;
+  ate?: string;
+}
+
 /** `turmaId` vem de `consultar_turmas`. */
 export interface VerTurmaInput {
   conta?: string;
@@ -222,6 +230,8 @@ export interface McpUseCases {
   verTarefa(p: McpPrincipal, input: VerTarefaInput): Promise<unknown>;
   /** Turmas ofertadas do SIGAA (horário, vagas, situação). Só leitura. */
   consultarTurmas(p: McpPrincipal, input: ConsultarTurmasInput): Promise<unknown>;
+  /** Em quais semestres uma disciplina foi ofertada (no curso da pessoa). Só leitura. */
+  historicoOfertas(p: McpPrincipal, input: HistoricoOfertasInput): Promise<unknown>;
   /** Painel de uma turma ofertada (capacidade, vagas reservadas por curso). Só leitura. */
   verTurma(p: McpPrincipal, input: VerTurmaInput): Promise<unknown>;
   /** Texto completo de um aviso (hoje só SIGAA). */

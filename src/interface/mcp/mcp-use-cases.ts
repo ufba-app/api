@@ -14,6 +14,7 @@ import type {
   EnvioTarefaInput,
   ConsultarTurmasInput,
   Fonte,
+  HistoricoOfertasInput,
   ListarCursosInput,
   McpPrincipal,
   McpUseCases,
@@ -286,6 +287,11 @@ export class McpUseCasesImpl implements McpUseCases {
   async consultarTurmas(p: McpPrincipal, i: ConsultarTurmasInput) {
     const { conta, ...filtro } = i;
     return { turmas: await this.consulta.consultarTurmas(quem(p), conta, filtro) };
+  }
+
+  async historicoOfertas(p: McpPrincipal, i: HistoricoOfertasInput) {
+    const { conta, semestres, ...resto } = i;
+    return { historico: await this.consulta.historicoOfertas(quem(p), conta, { ...resto, semestres: semestres ?? 6 }) };
   }
 
   async verTurma(p: McpPrincipal, i: VerTurmaInput) {

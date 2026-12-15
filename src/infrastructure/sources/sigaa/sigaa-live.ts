@@ -1,7 +1,14 @@
 import { Logger } from '@nestjs/common';
 import * as cheerio from 'cheerio';
 import type { AttachmentContent } from '../../../application/ports/attachment-reader';
-import type { FiltroTurmas, TurmaDetalhe, TurmasOfertadas } from '../../../application/ports/offered-classes';
+import type {
+  FiltroTurmas,
+  HistoricoOfertas,
+  OfertaDoSemestre,
+  TurmaDetalhe,
+  TurmasOfertadas,
+} from '../../../application/ports/offered-classes';
+import { isPeriodo, periodicidade, proximoSemestre, semestresAte } from '../../../domain/academic/offer-history';
 import type {
   AgendaSigaa,
   AtividadeViva,
@@ -35,6 +42,7 @@ import { parseTopicos } from './turma-virtual/topicos';
 import { parseTurmasHorario } from './turma-virtual/turma-horario';
 import {
   OpcaoInvalidaError,
+  type FormularioBusca,
   montarBusca,
   parseCursoDoPortal,
   parseFormularioBusca,
@@ -47,6 +55,10 @@ import { parseTurmaVirtualTokens, type TurmaVirtualToken } from './turma-virtual
 import type { ClassSchedule } from '../../../domain/academic/class-schedule';
 
 const PORTAL_PATH = '/sigaa/portais/discente/discente.jsf';
+/** Teto de semestres de `historicoOfertas`: cada um é uma requisição ao SIGAA. */
+export const MAX_SEMESTRES_HISTORICO = 8;
+const CODIGO_DISCIPLINA = /^[A-Z]{3,5}\d{2,4}$/;
+const acaoDaBusca = (form: FormularioBusca): string => form.action.replace(/;jsessionid=[^?]*/i, '');
 const NOTICIAS_PATH = '/sigaa/ava/NoticiaTurma/listar.jsf';
 const AVALIACOES_PATH = '/sigaa/ava/DataAvaliacao/listar.jsf';
 const TIMELINE_PATH = '/sigaa/ava/Relatorios/timeline.jsf';
@@ -214,33 +226,92 @@ export class SigaaLive implements LiveSource {
    */
   consultarTurmas(ctx: SourceContext, filtro: FiltroTurmas): Promise<TurmasOfertadas> {
     return this.usar(ctx, async (s) => {
-      const portal = await s.get(PORTAL_PATH);
-      const menu = parse(() => parseMenuConsultarTurma(portal));
-      const cursoDoPortal = parseCursoDoPortal(portal);
-      const formHtml = await s.postback(PORTAL_PATH, menu);
-      const form = parse(() => {
-        try {
-          return parseFormularioBusca(formHtml);
-        } catch (e) {
-          // Só a impressão digital da página (tamanho, título, marcas), nunca o corpo nem o ViewState.
-          log.warn(
-            `consultar_turmas: a página depois do menu não é o formulário; recebida: ${impressaoDaPagina(formHtml)} ` +
-              `form=${formHtml.includes('id="form"')} buscar=${formHtml.includes('buttonBuscar')} busca=${formHtml.includes('busca_turma')}`,
-          );
-          throw e;
-        }
-      });
-      let campos: Record<string, string>;
-      try {
-        if (!cursoDoPortal) throw new OpcaoInvalidaError('Não encontrei o seu curso no portal do SIGAA.');
-        campos = montarBusca(form, filtro, resolverCursoDaPessoa(form.cursos, cursoDoPortal).id);
-      } catch (e) {
-        if (e instanceof OpcaoInvalidaError) throw new SourceError('UNSUPPORTED_SCOPE', e.message);
-        throw e;
-      }
-      const html = await s.postback(form.action.replace(/;jsessionid=[^?]*/i, ''), campos);
+      const { form, cursoId } = await this.abrirBusca(s);
+      const html = await s.postback(acaoDaBusca(form), this.montarOuErro(form, filtro, cursoId));
       return parse(() => parseTurmasOfertadas(html));
     });
+  }
+
+  /**
+   * Em quais dos últimos `semestres` (até `ate`; padrão: o semestre seguinte ao atual) a disciplina teve turma no curso da
+   * pessoa. Portal e menu uma vez só; cada semestre é um POST de busca reaproveitando o formulário da página anterior:
+   * 2 + N requisições, em sequência, N ≤ MAX_SEMESTRES_HISTORICO.
+   */
+  historicoOfertas(ctx: SourceContext, input: { disciplina: string; semestres: number; ate?: string }): Promise<HistoricoOfertas> {
+    const codigo = input.disciplina.trim().toUpperCase();
+    if (!CODIGO_DISCIPLINA.test(codigo)) {
+      return Promise.reject(new SourceError('UNSUPPORTED_SCOPE', 'Use o código da disciplina (ex.: ENGC32); nome não serve para o histórico.'));
+    }
+    if (input.ate !== undefined && !isPeriodo(input.ate)) {
+      return Promise.reject(new SourceError('UNSUPPORTED_SCOPE', 'Período inválido: use o formato 2027.1.'));
+    }
+    const n = Math.min(Math.max(Math.trunc(input.semestres) || 1, 1), MAX_SEMESTRES_HISTORICO);
+    return this.usar(ctx, async (s) => {
+      let { form, cursoId } = await this.abrirBusca(s);
+      const atual = `${form.campos['form:inputAno']}.${form.campos['form:inputPeriodo']}`;
+      if (!input.ate && !isPeriodo(atual)) throw new SourceError('UNSUPPORTED_SCOPE', 'Não consegui saber o semestre atual no SIGAA; informe `ate`.');
+      const periodos = semestresAte(input.ate ?? proximoSemestre(atual), n);
+
+      const semestres: OfertaDoSemestre[] = [];
+      let nome: string | null = null;
+      for (const periodo of periodos) {
+        const html = await s.postback(acaoDaBusca(form), this.montarOuErro(form, { periodo, disciplina: codigo }, cursoId));
+        const achadas = parse(() => parseTurmasOfertadas(html)).componentes.filter((c) => c.codigo === codigo);
+        const turmas = achadas.flatMap((c) => c.turmas);
+        nome ??= achadas[0]?.nome ?? null;
+        semestres.push({
+          periodo,
+          ofertada: turmas.length > 0,
+          turmas: turmas.length,
+          capacidade: turmas.reduce((soma, t) => soma + (t.vagas?.capacidade ?? 0), 0),
+          horarios: [...new Set(turmas.flatMap((t) => (t.horario ? [t.horario.codigo] : [])))],
+        });
+        // A página da busca traz o formulário de volta: a próxima busca parte dela (o ViewState já é o dela).
+        form = parse(() => parseFormularioBusca(html));
+      }
+      const comOferta = semestres.filter((x) => x.ofertada).map((x) => x.periodo);
+      return {
+        disciplina: { codigo, nome },
+        semestres,
+        resumo: { consultados: periodos.length, comOferta: comOferta.length, periodicidade: periodicidade(periodos, comOferta) },
+      };
+    });
+  }
+
+  /** Portal, postback do menu e o formulário de busca, já com o curso da pessoa resolvido (3 requisições, sem a busca). */
+  private async abrirBusca(s: SigaaSession): Promise<{ form: FormularioBusca; cursoId: string }> {
+    const portal = await s.get(PORTAL_PATH);
+    const menu = parse(() => parseMenuConsultarTurma(portal));
+    const cursoDoPortal = parseCursoDoPortal(portal);
+    const formHtml = await s.postback(PORTAL_PATH, menu);
+    const form = parse(() => {
+      try {
+        return parseFormularioBusca(formHtml);
+      } catch (e) {
+        // Só a impressão digital da página (tamanho, título, marcas), nunca o corpo nem o ViewState.
+        log.warn(
+          `consulta de turmas: a página depois do menu não é o formulário; recebida: ${impressaoDaPagina(formHtml)} ` +
+            `form=${formHtml.includes('id="form"')} buscar=${formHtml.includes('buttonBuscar')} busca=${formHtml.includes('busca_turma')}`,
+        );
+        throw e;
+      }
+    });
+    try {
+      if (!cursoDoPortal) throw new OpcaoInvalidaError('Não encontrei o seu curso no portal do SIGAA.');
+      return { form, cursoId: resolverCursoDaPessoa(form.cursos, cursoDoPortal).id };
+    } catch (e) {
+      if (e instanceof OpcaoInvalidaError) throw new SourceError('UNSUPPORTED_SCOPE', e.message);
+      throw e;
+    }
+  }
+
+  private montarOuErro(form: FormularioBusca, filtro: FiltroTurmas, cursoId: string): Record<string, string> {
+    try {
+      return montarBusca(form, filtro, cursoId);
+    } catch (e) {
+      if (e instanceof OpcaoInvalidaError) throw new SourceError('UNSUPPORTED_SCOPE', e.message);
+      throw e;
+    }
   }
 
   /**

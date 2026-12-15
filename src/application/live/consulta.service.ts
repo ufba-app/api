@@ -3,7 +3,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { DriveDownloader } from '../ports/drive-downloader';
 import type { ClassSchedule } from '../../domain/academic/class-schedule';
 import type { AttachmentContent } from '../ports/attachment-reader';
-import type { FiltroTurmas, TurmaDetalhe, TurmasOfertadas } from '../ports/offered-classes';
+import type { FiltroTurmas, HistoricoOfertas, TurmaDetalhe, TurmasOfertadas } from '../ports/offered-classes';
 import type { DriveFileInfo, DriveFolderEntry } from '../ports/drive-downloader';
 import type {
   AgendaSigaa,
@@ -253,6 +253,15 @@ export class ConsultaService {
       throw new FonteSemLeituraError('SIGAA: consulta de turmas não disponível nesta fonte');
     }
     return this.com(quem, 'SIGAA', conta, (s, ctx) => s.consultarTurmas!(ctx, filtro));
+  }
+
+  /** Histórico de oferta de UMA disciplina nos últimos semestres. Só o SIGAA tem (fonte fixa). */
+  async historicoOfertas(quem: Quem, conta: string | undefined, input: { disciplina: string; semestres: number; ate?: string }): Promise<HistoricoOfertas> {
+    const source = this.sources.get('SIGAA');
+    if (source && !source.historicoOfertas) {
+      throw new FonteSemLeituraError('SIGAA: histórico de ofertas não disponível nesta fonte');
+    }
+    return this.com(quem, 'SIGAA', conta, (s, ctx) => s.historicoOfertas!(ctx, input));
   }
 
   /** Painel de UMA turma ofertada. Só o SIGAA tem (fonte fixa). */
