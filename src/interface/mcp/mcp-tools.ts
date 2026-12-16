@@ -265,7 +265,8 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
           .optional()
           .describe(
             'Código de horário do SIGAA: dias (2 segunda, 3 terça, 4 quarta, 5 quinta, 6 sexta, 7 sábado) + turno (M manhã, T tarde, N noite) + módulos do turno. ' +
-              'Ex.: "24N12" = segunda e quarta, noite, 18:30 às 20:20; "35T45" = terça e quinta, 15:45 às 17:35. Cada turma traz `horario.codigo` e `horario.blocos` (dia, início, fim já decodificados): use os blocos para ler.',
+              'Cada módulo dura 55 minutos e os módulos de um turno seguem sem intervalo; o módulo 1 começa às 07:00 (M), 13:00 (T) e 18:30 (N). ' +
+              'Ex.: "24N12" = segunda e quarta, noite, módulos 1 e 2 = 18:30 às 20:20; "35T45" = terça e quinta, tarde, módulos 4 e 5 = 15:45 às 17:35. Cada turma traz `horario.codigo` e `horario.blocos` (dia, início, fim já decodificados): use os blocos para ler.',
           ),
         situacao: z.enum(['aberta', 'a_definir_docente', 'consolidada']).optional(),
         local: z.string().optional().describe('Local da aula, ex.: "PAF 1".'),
