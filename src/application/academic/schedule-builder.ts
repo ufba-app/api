@@ -19,6 +19,12 @@ export interface TurmaEscolhida {
   /** Código de horário do SIGAA ("24N12"); nulo se o SIGAA ainda não publicou. */
   horario: string | null;
   carga: number | null;
+  /** `livre` quando a disciplina não está na estrutura do curso (ou não há histórico importado). */
+  natureza: 'obrigatoria' | 'optativa' | 'complementar' | 'livre';
+  /** Obrigatória de semestre anterior ao atual que ainda falta. */
+  atrasada: boolean;
+  /** Dias e horas já decodificados do código de horário (dia 1 domingo ... 7 sábado; HH:mm de Salvador). */
+  blocos: { dia: number; inicio: string; fim: string }[];
 }
 
 export interface OpcaoQueCabe {
@@ -96,7 +102,12 @@ export class MontarGradeService {
       avisos.push(`${e.message} Enquanto isso, nada foi verificado contra o seu histórico.`);
     }
     const cargas = new Map<string, number>();
-    for (const c of [...(progress?.required ?? []), ...(progress?.electives ?? []), ...(progress?.complementary ?? [])]) cargas.set(c.code, c.hours);
+    const situacao = new Map<string, { natureza: TurmaEscolhida['natureza']; atrasada: boolean }>();
+    const NATUREZA = { REQUIRED: 'obrigatoria', ELECTIVE: 'optativa', COMPLEMENTARY: 'complementar' } as const;
+    for (const c of [...(progress?.required ?? []), ...(progress?.electives ?? []), ...(progress?.complementary ?? [])]) {
+      cargas.set(c.code, c.hours);
+      situacao.set(c.code, { natureza: NATUREZA[c.nature], atrasada: c.late });
+    }
 
     const achadas = ids.filter((id) => todas.has(id)).map((id) => todas.get(id)!);
     const naoEncontradas = ids.filter((id) => !todas.has(id));
@@ -133,7 +144,7 @@ export class MontarGradeService {
     return {
       periodo,
       ofertaPublicada: true,
-      turmas: achadas.map((a) => ({ turmaId: a.turma.turmaId, codigo: a.codigo, nome: a.nome, turma: a.turma.turma, local: a.turma.local, horario: a.turma.horario?.codigo ?? null, carga: cargas.get(a.codigo) ?? null })),
+      turmas: achadas.map((a) => ({ turmaId: a.turma.turmaId, codigo: a.codigo, nome: a.nome, turma: a.turma.turma, local: a.turma.local, horario: a.turma.horario?.codigo ?? null, carga: cargas.get(a.codigo) ?? null, natureza: situacao.get(a.codigo)?.natureza ?? 'livre', atrasada: situacao.get(a.codigo)?.atrasada ?? false, blocos: a.turma.horario?.blocos ?? [] })),
       naoEncontradas,
       aulas: aulasDaSemana(escolha),
       conflitos,

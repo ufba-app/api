@@ -78,6 +78,8 @@ export const FERRAMENTAS = [
   'historico_ofertas',
   'opcoes_de_matricula',
   'montar_grade',
+  'salvar_grade',
+  'minhas_grades',
   'baixar_anexo',
 ] as const;
 
@@ -296,6 +298,42 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
       },
     },
     (args) => run(() => uc.montarGrade(p, args)),
+  );
+
+  server.registerTool(
+    'salvar_grade',
+    {
+      title: 'Salvar grade de horário',
+      annotations: { title: 'Salvar grade de horário', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      description:
+        'Salva a grade que a pessoa CONFIRMOU e devolve um link (`link.url`, vale 48 h, sem login, só leitura) para ela ver as grades em ' +
+        'calendário e imagem. ANTES de chamar, mostre a grade (`montar_grade`) e espere o "sim" explícito dela: salvar com `letra` ' +
+        'SOBRESCREVE a grade daquela letra. Cada pessoa tem no máximo 3 grades, A, B e C; sem `letra`, a nova ocupa a menor letra livre. ' +
+        'Com as 3 ocupadas e sem `letra`, a chamada falha listando A, B e C com as descrições: pergunte à pessoa qual substituir e chame de ' +
+        'novo com `letra`. Grade com choque de horário é recusada. A `descricao` tem até 40 caracteres (ex.: "Manhãs livres"). Todas as grades ' +
+        'vencem na mesma data (`expiresAt`, o fim do período de trancamento): depois dela somem e as letras ficam livres. Guarda só os dados ' +
+        'públicos da oferta, no banco desta plataforma; não escreve no SIGAA e não matricula. Só SIGAA.',
+      inputSchema: {
+        conta: CONTA,
+        turmaIds: z.array(z.string()).min(1).max(12).describe('`turmaId` das turmas da grade (uma por disciplina), as mesmas de `montar_grade`.'),
+        descricao: z.string().min(1).max(80).describe('Texto curto que identifica a grade, até 40 caracteres.'),
+        letra: z.enum(['A', 'B', 'C']).optional().describe('Letra a usar ou sobrescrever. Sem ela, a menor letra livre.'),
+      },
+    },
+    (args) => run(() => uc.salvarGrade(p, args)),
+  );
+
+  server.registerTool(
+    'minhas_grades',
+    {
+      title: 'Minhas grades salvas',
+      annotations: { title: 'Minhas grades salvas', readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      description:
+        'Lista as grades salvas da pessoa (letra e descrição) e gera um link NOVO de 48 h para vê-las (o de antes pode ter vencido). ' +
+        'Não consulta o SIGAA. Lista vazia = nenhuma grade salva (ou todas venceram).',
+      inputSchema: {},
+    },
+    () => run(() => uc.minhasGrades(p)),
   );
 
   server.registerTool(

@@ -23,6 +23,12 @@ export class StubMcpUseCases implements McpUseCases {
   async montarGrade() {
     return { grade: null };
   }
+  async salvarGrade() {
+    return { salva: true };
+  }
+  async minhasGrades() {
+    return { grades: [] };
+  }
   async opcoesDeMatricula() {
     return { opcoes: null };
   }

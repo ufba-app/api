@@ -14,13 +14,22 @@ export class SemestreDaMatriculaService {
   ) {}
 
   async resolver(): Promise<string | null> {
+    return (await this.janela()).term;
+  }
+
+  /**
+   * O semestre da matrícula e a última data da janela dele (AAAA-MM-DD). `ultimaData` é nula quando o calendário desse semestre
+   * ainda não foi publicado (o semestre é o seguinte ao último conhecido) ou a leitura falhou.
+   */
+  async janela(): Promise<{ term: string | null; ultimaData: string | null }> {
     try {
       const janelas = (await this.logs.listWithContract())
         .filter((r) => r.term && r.contract)
         .map((r) => ({ term: r.term!, ultimaData: ultimaDataDaJanela(r.contract!) }));
-      return semestreDaMatricula(todayInBahia(this.now()), janelas);
+      const term = semestreDaMatricula(todayInBahia(this.now()), janelas);
+      return { term, ultimaData: janelas.find((j) => j.term === term)?.ultimaData ?? null };
     } catch {
-      return null;
+      return { term: null, ultimaData: null };
     }
   }
 }

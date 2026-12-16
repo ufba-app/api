@@ -54,6 +54,7 @@ export const API_ERROR_CODES = [
   "import_unavailable",
   "import_not_found",
   "curriculum_unavailable",
+  "link_expired",
   "internal_error",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
@@ -1037,6 +1038,51 @@ export type Me = z.infer<typeof Me>;
 export type ConnectSigaaBody = z.infer<typeof ConnectSigaaBody>;
 export type ConnectMoodleBody = z.infer<typeof ConnectMoodleBody>;
 export type ClientView = z.infer<typeof ClientView>;
+// ---- grades salvas (link assinado, sem login) ----
+
+export const SharedGradeCourse = z.object({
+  code: z.string(),
+  name: z.string(),
+  /** Turma ("01"). */
+  group: z.string(),
+  /** Código de horário do SIGAA ("24N12"); vazio se o SIGAA não publicou. */
+  schedule: z.string(),
+  place: z.string(),
+  /** Carga horária; 0 quando não é conhecida. */
+  hours: z.number(),
+  nature: z.enum(["Obrigatória", "Optativa", "Complementar", "Livre"]),
+  late: z.boolean(),
+  blocks: z.array(
+    z.object({
+      /** 2 segunda ... 7 sábado. */
+      weekday: z.number().int().min(1).max(7),
+      /** HH:mm (Salvador). */
+      start: z.string(),
+      end: z.string(),
+    }),
+  ),
+});
+
+export const SharedGradesResponse = z.object({
+  /** Semestre das grades ("2027.1"); vazio quando não há nenhuma. */
+  term: z.string(),
+  /** Nome completo da pessoa. */
+  student: z.string(),
+  /** ISO 8601: quando o link vence (48 h depois de gerado). */
+  validUntil: z.string(),
+  /** Todas as grades salvas da pessoa que não expiraram (no máximo 3), por letra. */
+  plans: z.array(
+    z.object({
+      letter: z.enum(["A", "B", "C"]),
+      description: z.string(),
+      /** ISO 8601. */
+      savedAt: z.string(),
+      courses: z.array(SharedGradeCourse),
+    }),
+  ),
+});
+export type SharedGradesResponse = z.infer<typeof SharedGradesResponse>;
+
 export type RequestInfo = z.infer<typeof RequestInfo>;
 export type AuthorizedApp = z.infer<typeof AuthorizedApp>;
 export type Course = z.infer<typeof Course>;

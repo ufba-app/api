@@ -1,0 +1,25 @@
+// Grades de horário salvas pela pessoa (MCP `salvar_grade`): no máximo 3 por pessoa, letras A, B e C.
+// Guarda uma CÓPIA dos dados públicos de oferta (código, nome, turma, local, horas, natureza, blocos de dia/hora) no momento do
+// salvamento, porque a página do link não tem a chave da senha do SIGAA para reler a oferta. Nada da pessoa além do vínculo.
+// Todas as grades da pessoa expiram na MESMA data (fim da janela de trancamento); expirada = some da leitura e é apagada.
+model SavedGrade {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // "A" | "B" | "C"
+  letter      String
+  description String
+  // semestre da grade ("2027.1")
+  term        String
+  // SavedGradeCourse[] (application/academic/saved-grades.ts)
+  courses     Json
+
+  savedAt   DateTime @default(now()) @map("saved_at")
+  expiresAt DateTime @map("expires_at")
+
+  @@unique([userId, letter])
+  @@index([expiresAt])
+  @@map("saved_grades")
+}

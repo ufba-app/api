@@ -768,6 +768,17 @@ export const ROUTES: Route[] = [
     params: { hash: z.string() },
     ok: [200, "image"],
   },
+  {
+    id: "getSharedGrades",
+    method: "get",
+    path: "/shared-grades/{token}",
+    tag: "grades",
+    auth: "none",
+    summary:
+      "Grades salvas abertas por link assinado (sem login, só leitura); 404 token inválido, 410 link vencido (48 h)",
+    params: { token: z.string() },
+    ok: [200, C.SharedGradesResponse],
+  },
   // dados
   {
     id: "listAccounts",
