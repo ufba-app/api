@@ -1,6 +1,7 @@
 import { todayInBahia } from '../calendar/calendar-alerts';
 import type { PublishedCalendarView } from '../calendar/published-calendar';
 import type { AgendaSigaa } from '../ports/live-source';
+import type { SigaaAgendaStore } from '../ports/sigaa-agenda-store';
 import { expandClass, type ClassSchedule, type SchedulePeriod } from '../../domain/academic/class-schedule';
 import { isMarked } from '../../domain/siasb/clinical-state';
 import { FonteNaoConectadaError, type Quem } from '../live/consulta.service';
@@ -29,7 +30,8 @@ export interface MeCalendarView {
   to: string;
   term: string | null;
   days: Array<{ date: string; nonTeaching: { name: string } | null; items: CalendarItem[] }>;
-  sources: Array<{ source: CalendarSourceName; status: CalendarSourceStatus }>;
+  /** `readAt`: de quando é a leitura do SIGAA mostrada (só quando a agenda vem da cópia guardada); o web pode dizer "atualizado há X". */
+  sources: Array<{ source: CalendarSourceName; status: CalendarSourceStatus; readAt?: string }>;
 }
 
 /** O que o serviço precisa de cada coisa (portas estreitas: os testes passam fakes, sem rede nem banco). */
@@ -48,6 +50,8 @@ export interface MeCalendarDeps {
       to: Date,
     ): Promise<{ stale: boolean; items: Array<{ id: string; disciplineName: string; locationName: string; startAt: Date; endAt: Date; statusLabel: string }> }>;
   };
+  /** Cópia guardada da agenda do SIGAA: a rota responde com ela e relê o SIGAA em segundo plano. Sem ela, só leitura ao vivo (como antes). */
+  agendas?: Pick<SigaaAgendaStore, 'get' | 'put'>;
   now?: () => Date;
 }
 
@@ -60,6 +64,8 @@ const SIGAA_TIMEOUT_MS = 60_000;
 /** A leitura do SIGAA vale por pessoa, não por intervalo: navegar entre meses reaproveita (e poupa o JSF sequencial do SIGAA). */
 const SIGAA_CACHE_TTL_MS = 12 * 60_000;
 const SIGAA_CACHE_MAX = 200;
+/** Cópia guardada com menos que isto: só mostra, não relê o SIGAA. Mais velha: mostra e relê em segundo plano. */
+export const AGENDA_REFRESH_AFTER_MS = 60 * 60_000;
 const DAY_MS = 86_400_000;
 const BAHIA_OFFSET_MS = 3 * 3_600_000; // America/Bahia: UTC-3 o ano todo desde 2019
 
@@ -157,7 +163,7 @@ export class MeCalendar {
       sources: [...classes.sources, ...siasb.sources],
     };
     // Falha parcial não fica em cache: a pessoa reconecta ou tenta de novo e vê o resultado novo.
-    if (value.sources.every((s) => s.status === 'ok')) this.remember(key, value);
+    if (!classes.salva && value.sources.every((s) => s.status === 'ok')) this.remember(key, value);
     return value;
   }
 
@@ -224,15 +230,61 @@ export class MeCalendar {
     return p;
   }
 
-  private async classes(q: Quem, state: SigaaState, from: string, to: string, calendar: { termPeriod: SchedulePeriod | null; nonTeaching: Map<string, string> }) {
-    const none = { items: [] as CalendarItem[], sources: [] as MeCalendarView['sources'] };
-    if (state === 'disconnected') return none;
-    if (state === 'password_required' || state === 'locked') return { items: [], sources: [{ source: 'sigaa' as const, status: 'reconnect_required' as const }] };
-    let agenda: AgendaSigaa;
+  /**
+   * Com cópia guardada: devolve a cópia NA HORA e, se ela tem mais de 1 hora, relê o SIGAA em segundo plano (com a chave da sessão
+   * desta requisição) e grava o resultado para a próxima abertura. Sem cópia: lê ao vivo, grava e devolve. A releitura que falha ou
+   * vem incompleta não mexe na cópia.
+   */
+  private async lerSigaaComCopia(q: Quem, store: Pick<SigaaAgendaStore, 'get' | 'put'>): Promise<{ agenda: AgendaSigaa; readAt: Date; salva: boolean }> {
+    let saved = null;
     try {
-      agenda = await this.lerSigaa(q);
+      saved = await store.get(q.userId);
+    } catch {
+      // Banco indisponível: segue ao vivo, como se não houvesse cópia.
+    }
+    if (saved) {
+      if (this.now().getTime() - saved.readAt.getTime() >= AGENDA_REFRESH_AFTER_MS) void this.lerEGravar(q, store).catch(() => undefined);
+      return { agenda: saved.agenda, readAt: saved.readAt, salva: true };
+    }
+    const agenda = await this.lerEGravar(q, store);
+    return { agenda, readAt: this.now(), salva: false };
+  }
+
+  /** Lê o SIGAA (leituras simultâneas da mesma pessoa viram uma) e, se veio completa, grava a cópia. Falha ao gravar não derruba a leitura. */
+  private lerEGravar(q: Quem, store: Pick<SigaaAgendaStore, 'get' | 'put'>): Promise<AgendaSigaa> {
+    const andamento = this.sigaaPendente.get(q.userId);
+    if (andamento) return andamento;
+    const p = withTimeout(this.d.sigaa.agenda(q), SIGAA_TIMEOUT_MS)
+      .then(async (value) => {
+        if (value.prazosCompletos) {
+          try {
+            await store.put(q.userId, value, this.now());
+          } catch {
+            // A cópia é só um atalho: sem ela a próxima abertura lê ao vivo.
+          }
+        }
+        return value;
+      })
+      .finally(() => this.sigaaPendente.delete(q.userId));
+    this.sigaaPendente.set(q.userId, p);
+    return p;
+  }
+
+  private async classes(q: Quem, state: SigaaState, from: string, to: string, calendar: { termPeriod: SchedulePeriod | null; nonTeaching: Map<string, string> }) {
+    const none = { salva: false, items: [] as CalendarItem[], sources: [] as MeCalendarView['sources'] };
+    if (state === 'disconnected') return none;
+    if (state === 'password_required' || state === 'locked') return { salva: false, items: [], sources: [{ source: 'sigaa' as const, status: 'reconnect_required' as const }] };
+    let agenda: AgendaSigaa;
+    let readAt: Date | null = null;
+    let salva = false;
+    try {
+      if (this.d.agendas) {
+        ({ agenda, readAt, salva } = await this.lerSigaaComCopia(q, this.d.agendas));
+      } else {
+        agenda = await this.lerSigaa(q);
+      }
     } catch (e) {
-      return { items: [], sources: [{ source: 'sigaa' as const, status: (e instanceof FonteNaoConectadaError ? 'reconnect_required' : 'failed') as CalendarSourceStatus }] };
+      return { salva: false, items: [], sources: [{ source: 'sigaa' as const, status: (e instanceof FonteNaoConectadaError ? 'reconnect_required' : 'failed') as CalendarSourceStatus }] };
     }
     const off = (date: string) => calendar.nonTeaching.has(date);
     const items: CalendarItem[] = agenda.turmas.flatMap((t) =>
@@ -267,7 +319,8 @@ export class MeCalendar {
       });
     }
     // Prazos que pararam no meio (falha ou tempo): as aulas ficam e o aviso é da fonte, não da rota.
-    return { items, sources: [{ source: 'sigaa' as const, status: (agenda.prazosCompletos ? 'ok' : 'failed') as CalendarSourceStatus }] };
+    const status = (agenda.prazosCompletos ? 'ok' : 'failed') as CalendarSourceStatus;
+    return { salva, items, sources: [{ source: 'sigaa' as const, status, ...(salva && readAt ? { readAt: readAt.toISOString() } : {}) }] };
   }
 
   /** Sessões marcadas na clínica, só para quem tem acesso e conexão com o SIASB; sem nome de paciente. */

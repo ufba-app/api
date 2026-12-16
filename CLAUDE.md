@@ -63,7 +63,7 @@ Variáveis (só os nomes): `PORT`, `DATABASE_URL`, `SECRETS_KEY`, `SIGNUP_TOKEN`
 
 **Sem telas no backend:** só JSON e os redirecionamentos do OAuth. Login, consentimento, conexões e capturas são do web. O `oauth.controller` tem só `.well-known/*`, `POST /register`, `GET /authorize`, `/oauth/callback/google|classroom` e `POST /token`. O cliente da casa é `ufba-web`, criado no boot.
 
-**Leitura ao vivo:** cada consulta vai à fonte na hora; nada do conteúdo é copiado. As tabelas de `catalog/academic/coursework/sync` são da era da sincronização e não são gravadas. Exceção: o SIASB é sincronizado para `siasb_*` por um cron do Railway (`docs/SYNC-CRON.md`); ver `docs/SIASB.md`.
+**Leitura ao vivo:** cada consulta vai à fonte na hora; nada do conteúdo é copiado. As tabelas de `catalog/academic/coursework/sync` são da era da sincronização e não são gravadas. Exceções: o SIASB é sincronizado para `siasb_*` por um cron do Railway (`docs/SYNC-CRON.md`; ver `docs/SIASB.md`); e a **agenda do SIGAA** (turmas e prazos do calendário do Painel) fica guardada, CIFRADA, em `sigaa_agenda_snapshots` (uma linha por pessoa, some com a conta): `/me/calendar` responde com essa cópia e relê o SIGAA em segundo plano, só quando a pessoa abre (a releitura precisa da chave da sessão dela; não há tarefa agendada) e só se a cópia tem mais de 1 hora.
 
 ## Segurança
 

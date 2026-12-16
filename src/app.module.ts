@@ -84,6 +84,7 @@ import { PdfTextExtractor, TRANSCRIPT_READER, TranscriptReader } from './applica
 import { ConnectionStatus } from './application/web/connection-status';
 import { SourceHealthRecorder } from './application/live/source-health-recorder';
 import { SourceHealthRepository } from './application/ports/source-health';
+import { SigaaAgendaStore } from './application/ports/sigaa-agenda-store';
 import { MeCalendar } from './application/web/me-calendar.service';
 import { AnthropicTranscriptReader } from './infrastructure/sources/sigaa/history/anthropic-transcript-reader';
 import { SessionTranscriptSource } from './infrastructure/sources/sigaa/history/session-transcript-source';
@@ -369,13 +370,14 @@ export function buildLiveSources(
     { provide: PublishedCalendar, useFactory: (logs: CalendarLogRepository) => new PublishedCalendar(logs), inject: [CalendarLogRepository] },
     {
       provide: MeCalendar,
-      useFactory: (calendars: PublishedCalendar, consulta: ConsultaService, status: ConnectionStatus, reader: SiasbCopyReader) =>
+      useFactory: (calendars: PublishedCalendar, consulta: ConsultaService, status: ConnectionStatus, reader: SiasbCopyReader, agendas: SigaaAgendaStore) =>
         new MeCalendar({
           calendars,
+          agendas,
           sigaa: { agenda: (q) => consulta.agendaSigaa(q) },
           siasb: { status: (userId) => status.siasbOf(userId), agenda: (userId, from, to) => reader.agenda(userId, from, to) },
         }),
-      inject: [PublishedCalendar, ConsultaService, ConnectionStatus, SiasbCopyReader],
+      inject: [PublishedCalendar, ConsultaService, ConnectionStatus, SiasbCopyReader, SigaaAgendaStore],
     },
     { provide: MemoryAccess, useFactory: () => new OpenMemoryAccess() },
     {

@@ -56,12 +56,17 @@ import { CatalogRepository } from '../../application/ports/catalog';
 import { AlertLogRepository, NotificationSettingRepository, PushDeviceRepository } from '../../application/ports/notifications';
 import { PrismaAlertLogRepository, PrismaNotificationSettingRepository, PrismaPushDeviceRepository } from './prisma-notifications.repositories';
 import { PrismaService } from './prisma.service';
+import { SigaaAgendaStore } from '../../application/ports/sigaa-agenda-store';
+import { AesSecretCipher } from '../crypto/aes-secret-cipher';
+import { PrismaSigaaAgendaStore } from './prisma-sigaa-agenda-store';
 
 /** Só identidade, contas conectadas (token cifrado) e OAuth. Conteúdo das fontes não é gravado (leitura ao vivo). */
 @Global()
 @Module({
   providers: [
     PrismaService,
+    // A cifra é a mesma do resto (SECRETS_KEY); o módulo de persistência não enxerga os providers da raiz, então cria a sua.
+    { provide: SigaaAgendaStore, useFactory: (prisma: PrismaService) => new PrismaSigaaAgendaStore(prisma, new AesSecretCipher()), inject: [PrismaService] },
     { provide: UserRepository, useClass: PrismaUserRepository },
     { provide: ApiKeyRepository, useClass: PrismaApiKeyRepository },
     { provide: SourceAccountRepository, useClass: PrismaSourceAccountRepository },
@@ -96,6 +101,7 @@ import { PrismaService } from './prisma.service';
     { provide: USER_DIRECTORY, useClass: PrismaUserDirectory },
   ],
   exports: [
+    SigaaAgendaStore,
     UserRepository,
     ApiKeyRepository,
     SourceAccountRepository,
