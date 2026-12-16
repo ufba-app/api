@@ -50,10 +50,16 @@ export function validateOriginConfig(env: NodeJS.ProcessEnv, production: boolean
     if (auth.includes(',')) throw new Error('AUTH_ORIGIN: aceita uma origem só');
     check('AUTH_ORIGIN', auth);
   }
-  // Retornos extras do login (ex.: o web em localhost contra esta API): http só em loopback, mesmo em produção.
-  for (const o of originList(env.EXTRA_REDIRECT_ORIGINS)) {
+  // Retornos do login (`LOGIN_REDIRECT_ORIGINS`, lista): http só em loopback, mesmo em produção. Se definida, precisa
+  // conter a origem do login: senão o login da casa quebraria em silêncio.
+  const login = originList(env.LOGIN_REDIRECT_ORIGINS);
+  for (const o of login) {
     const loopback = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(o);
-    if (!loopback) check('EXTRA_REDIRECT_ORIGINS', o);
+    if (!loopback) check('LOGIN_REDIRECT_ORIGINS', o);
+  }
+  const authOrigin = auth.replace(/\/+$/, '') || originList(env.WEB_ORIGIN)[0] || 'http://localhost:3001';
+  if (login.length && !login.includes(authOrigin)) {
+    throw new Error(`LOGIN_REDIRECT_ORIGINS: precisa incluir a origem do login (${authOrigin})`);
   }
 }
 
@@ -72,10 +78,11 @@ export function webEnv() {
   const authOrigin = (process.env.AUTH_ORIGIN ?? '').replace(/\/+$/, '') || webOrigin;
   // Origens da casa: as únicas aceitas no CORS e na checagem de Origin do CSRF.
   const origins = [...new Set([...webOrigins, authOrigin].filter(Boolean))];
-  // Origens extras só para o RETORNO do login (não entram no CORS nem no CSRF). Vazio por padrão.
-  const extraRedirectOrigins = originList(process.env.EXTRA_REDIRECT_ORIGINS);
+  // Origens aceitas no RETORNO do login (não entram no CORS nem no CSRF). Sem a variável, só a `authOrigin`.
+  const login = originList(process.env.LOGIN_REDIRECT_ORIGINS);
+  const loginRedirectOrigins = login.length ? login : [authOrigin];
   const secure = publicUrl.startsWith('https://');
-  return { publicUrl, webOrigin, webOrigins, authOrigin, extraRedirectOrigins, origins, secure, cookieName: secure ? '__Host-ufba_session' : 'ufba_session' };
+  return { publicUrl, webOrigin, webOrigins, authOrigin, loginRedirectOrigins, origins, secure, cookieName: secure ? '__Host-ufba_session' : 'ufba_session' };
 }
 
 export function readCookie(req: Request, name: string): string | undefined {

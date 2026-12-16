@@ -18,17 +18,18 @@ export class WebSessionService {
     private readonly now: () => number = Date.now,
     /** Memória compartilhada: o que fazer antes de excluir a conta. */
     private readonly departure?: AccountDeparture,
-    /** Origens extras para o retorno do login (`EXTRA_REDIRECT_ORIGINS`), além da `AUTH_ORIGIN`. */
-    private readonly extraRedirectOrigins: readonly string[] = [],
+    /** Origens aceitas no retorno do login (`LOGIN_REDIRECT_ORIGINS`); vazia = só a `AUTH_ORIGIN`. */
+    private readonly loginRedirectOrigins: readonly string[] = [],
   ) {}
 
   webRedirectUri(): string {
     return `${this.authOrigin.replace(/\/+$/, '')}/sign-in/callback`;
   }
 
-  /** Todos os retornos válidos do login: o da casa e os extras (nada vem da requisição). */
+  /** Os retornos válidos do login: a lista configurada, ou só o da casa (nada vem da requisição). */
   webRedirectUris(): string[] {
-    return [this.webRedirectUri(), ...this.extraRedirectOrigins.map((o) => `${o.replace(/\/+$/, '')}/sign-in/callback`)];
+    if (!this.loginRedirectOrigins.length) return [this.webRedirectUri()];
+    return this.loginRedirectOrigins.map((o) => `${o.replace(/\/+$/, '')}/sign-in/callback`);
   }
 
   /** Cria/atualiza o cliente da casa no boot (redirect_uri segue a `AUTH_ORIGIN`/`WEB_ORIGIN` atual). */

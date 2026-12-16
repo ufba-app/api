@@ -76,7 +76,7 @@ são migrados (cada pessoa conecta de novo).
   `/connections`) e ela é o `AUTH_ORIGIN` quando este não está definido.
 - **Todas** entram no CORS (com cookie) e na checagem de `Origin` do CSRF.
 - `AUTH_ORIGIN` segue único (`redirect_uri` do cliente `ufba-web` e telas de `/authorize`).
-- `EXTRA_REDIRECT_ORIGINS` (opcional, lista): origens extras só para o RETORNO do login do cliente `ufba-web` (`<origem>/sign-in/callback`), ex. `http://localhost:3002` para rodar o web local contra esta API. Não entram no CORS nem no CSRF; `http` só em loopback. Vazia por padrão.
+- `LOGIN_REDIRECT_ORIGINS` (opcional, lista): a whitelist de origens para onde o login do cliente `ufba-web` pode voltar (`<origem>/sign-in/callback`). Sem ela, vale só o `AUTH_ORIGIN`. Se definida, PRECISA incluir o `AUTH_ORIGIN` (o boot recusa senão), ex. `https://auth.ufba.app,http://localhost:3002` para rodar o web local contra esta API. Não entra no CORS nem no CSRF; `http` só em loopback.
 - O cookie de sessão vale para os dois painéis: ele é da API (`api.ufba.app`) e todos os hosts estão no mesmo site
   (`ufba.app`), então `SameSite=Lax` continua funcionando.
 - Trocar a ordem ou a lista só exige reiniciar (redeploy) a API. Os callbacks do Google (em `api.ufba.app`) não mudam.
