@@ -353,7 +353,8 @@ describe('SigaaLive', () => {
         ['2026.1', true, 2, 90],
         ['2025.2', false, 0, 0],
       ]);
-      expect(h.semestres[0].horarios).toEqual(['24N12', '35M56']);
+      expect(h.semestres[0].horarios.map((x) => x.codigo)).toEqual(['24N12', '35M56']);
+    expect(h.semestres[0].horarios[0].blocos).toEqual([expect.objectContaining({ dia: 2, inicio: '18:30', fim: '20:20' }), expect.objectContaining({ dia: 4, inicio: '18:30', fim: '20:20' })]);
       expect(h.resumo).toEqual({ consultados: 4, comOferta: 2, periodicidade: 'so_primeiro_semestre' });
     });
 
