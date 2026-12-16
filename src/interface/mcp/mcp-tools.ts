@@ -322,7 +322,7 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
       title: 'Histórico de ofertas de uma disciplina',
       annotations: { title: 'Histórico de ofertas de uma disciplina', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
       description:
-        'Em quais dos últimos semestres UMA disciplina (pelo CÓDIGO, ex.: ENGC32) teve turma ofertada para o curso da pessoa: ' +
+        'Em quais dos últimos semestres UMA disciplina (pelo CÓDIGO, ex.: ENGC32) teve turma ofertada em qualquer curso (busca geral): ' +
         'por semestre, quantas turmas, capacidade e códigos de horário, e um `resumo.periodicidade` (todo_semestre, ' +
         'so_primeiro_semestre, so_segundo_semestre, irregular ou nunca_ofertada). Serve para planejar: decidir o que deixar ' +
         'para depois conforme a disciplina costuma ou não ser ofertada. A janela é FIXA: 4 semestres, terminando no ' +
