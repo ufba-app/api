@@ -6,6 +6,7 @@ import { memoryInstructionsFor } from '../../application/memory/memory-proxy';
 import { isWebChatClient } from '../../application/memory/connect-guide';
 import { registerAcademicTools } from './academic-tools';
 import { registerCalendarTools } from './calendar-tools';
+import { registerRegrasTools } from './regras-tools';
 import { registerClinicaTools } from './clinica-tools';
 import {
   PERMISSAO_AGENDA,
@@ -13,7 +14,7 @@ import {
   registerClinicaAgendaWriteTools,
   registerClinicaProcedimentoWriteTools,
 } from './clinica-write-tools';
-import { McpAcademic, McpCalendar, McpClinica, McpMemory, McpPrincipal, McpUseCases } from './mcp-ports';
+import { McpAcademic, McpCalendar, McpClinica, McpMemory, McpPrincipal, McpRegras, McpUseCases } from './mcp-ports';
 import { run } from './tool-result';
 
 const FONTE = z
@@ -105,6 +106,7 @@ export function buildMcpServer(
   clinica?: McpClinica,
   academic?: McpAcademic,
   calendar?: McpCalendar,
+  regras?: McpRegras,
 ): McpServer {
   const withMemory = memory?.enabled() === true;
   const base = academic ? `${ACADEMIC_INSTRUCTIONS} ${PERFIL_INSTRUCTIONS}` : ACADEMIC_INSTRUCTIONS;
@@ -550,6 +552,7 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
 
   if (academic) registerAcademicTools(server, academic, p);
   if (calendar) registerCalendarTools(server, calendar);
+  if (regras) registerRegrasTools(server, regras.dir);
 
   if (p.siasb && clinica) {
     registerClinicaTools(server, clinica, p);

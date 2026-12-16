@@ -24,6 +24,10 @@ export const MCP_MEMORY = Symbol('MCP_MEMORY');
 export const MCP_CLINICA = Symbol('MCP_CLINICA');
 export const MCP_ACADEMIC = Symbol('MCP_ACADEMIC');
 export const MCP_CALENDAR = Symbol('MCP_CALENDAR');
+export const MCP_REGRAS = Symbol('MCP_REGRAS');
+
+/** Regras da graduação (`regras_ufba`): pasta dos textos. Opcional: sem ela a ferramenta não aparece. Só lê arquivo, sem rede nem banco. */
+export type McpRegras = { readonly dir: string };
 
 /** Calendário acadêmico já publicado (`calendario_academico`). Opcional: sem ele a ferramenta não aparece. Só lê o banco. */
 export type McpCalendar = Pick<PublishedCalendar, 'get'>;
