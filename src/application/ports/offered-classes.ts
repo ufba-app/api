@@ -89,8 +89,8 @@ export interface OfertaDoSemestre {
   turmas: number;
   /** Soma das capacidades das turmas. */
   capacidade: number;
-  /** Códigos de horário distintos ("24N12"). */
-  horarios: string[];
+  /** Horários distintos: o código ("24N12") e os blocos já decodificados (dia 1 domingo ... 7 sábado; HH:mm). */
+  horarios: { codigo: string; blocos: BlocoHorario[] }[];
 }
 
 /** Como uma disciplina foi ofertada nos últimos semestres, em qualquer curso (busca geral). */

@@ -262,7 +262,7 @@ export class SigaaLive implements LiveSource {
           ofertada: turmas.length > 0,
           turmas: turmas.length,
           capacidade: turmas.reduce((soma, t) => soma + (t.vagas?.capacidade ?? 0), 0),
-          horarios: [...new Set(turmas.flatMap((t) => (t.horario ? [t.horario.codigo] : [])))],
+          horarios: [...new Map(turmas.flatMap((t) => (t.horario ? [[t.horario.codigo, { codigo: t.horario.codigo, blocos: t.horario.blocos }] as const] : []))).values()],
         });
         // A página da busca traz o formulário de volta: a próxima busca parte dela (o ViewState já é o dela).
         form = parse(() => parseFormularioBusca(html));
