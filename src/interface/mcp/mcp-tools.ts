@@ -316,7 +316,7 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
       inputSchema: {
         conta: CONTA,
         turmaIds: z.array(z.string()).min(1).max(12).describe('`turmaId` das turmas da grade (uma por disciplina), as mesmas de `montar_grade`.'),
-        descricao: z.string().min(1).max(80).describe('Texto curto que identifica a grade, até 40 caracteres.'),
+        descricao: z.string().trim().min(1).max(40).describe('Texto curto que identifica a grade, até 40 caracteres.'),
         letra: z.enum(['A', 'B', 'C']).optional().describe('Letra a usar ou sobrescrever. Sem ela, a menor letra livre.'),
       },
     },
