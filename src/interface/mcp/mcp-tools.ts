@@ -78,6 +78,8 @@ export const FERRAMENTAS = [
   'historico_ofertas',
   'opcoes_de_matricula',
   'montar_grade',
+  'salvar_grade',
+  'minhas_grades',
   'baixar_anexo',
 ] as const;
 
@@ -250,16 +252,24 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
         'matrícula, escolher disciplinas, montar grade de horário e ver choque de horário. Cada turma traz docentes, tipo, ' +
         'modalidade, situação (ABERTA, A DEFINIR DOCENTE...), local, vagas (`matriculados`/`capacidade`) e `horario` com o ' +
         'código do SIGAA e os `blocos` (dia 1 domingo ... 7 sábado, hora da Bahia); `horario: null` = o SIGAA ainda não ' +
-        'publicou horário. A busca é sempre do CURSO DA PESSOA (não há filtro de curso); ' +
+        'publicou horário. A busca é do CURSO DA PESSOA por padrão; `geral: true` busca em todos os cursos. ' +
         'se a lista vier cortada (`truncado: true`), estreite com os outros filtros. `periodo` no formato 2027.1 ' +
         '(padrão: o semestre atual). Unidade ambígua volta como erro com os candidatos. Só SIGAA. ' + AO_VIVO,
       inputSchema: {
         conta: CONTA,
         periodo: z.string().optional().describe('Ano.semestre, ex.: "2027.1". Padrão: o semestre atual do SIGAA.'),
+        geral: z.boolean().optional().describe('true = busca geral, em todos os cursos. Padrão: o curso da pessoa.'),
         unidade: z.string().optional().describe('Nome ou parte do nome da unidade/departamento.'),
         disciplina: z.string().optional().describe('Código (ENGC32) ou parte do nome da disciplina.'),
         docente: z.string().optional().describe('Nome ou parte do nome do docente.'),
-        horario: z.string().optional().describe('Código de horário do SIGAA, ex.: "24N12".'),
+        horario: z
+          .string()
+          .optional()
+          .describe(
+            'Código de horário do SIGAA: dias (2 segunda, 3 terça, 4 quarta, 5 quinta, 6 sexta, 7 sábado) + turno (M manhã, T tarde, N noite) + módulos do turno. ' +
+              'Cada módulo dura 55 minutos e os módulos de um turno seguem sem intervalo; o módulo 1 começa às 07:00 (M), 13:00 (T) e 18:30 (N). ' +
+              'Ex.: "24N12" = segunda e quarta, noite, módulos 1 e 2 = 18:30 às 20:20; "35T45" = terça e quinta, tarde, módulos 4 e 5 = 15:45 às 17:35. Cada turma traz `horario.codigo` e `horario.blocos` (dia, início, fim já decodificados): use os blocos para ler.',
+          ),
         situacao: z.enum(['aberta', 'a_definir_docente', 'consolidada']).optional(),
         local: z.string().optional().describe('Local da aula, ex.: "PAF 1".'),
         tipo: z.enum(['regular', 'ferias', 'ensino_individual']).optional(),
@@ -291,6 +301,42 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
   );
 
   server.registerTool(
+    'salvar_grade',
+    {
+      title: 'Salvar grade de horário',
+      annotations: { title: 'Salvar grade de horário', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      description:
+        'Salva a grade que a pessoa CONFIRMOU e devolve um link (`link.url`, vale 48 h, sem login, só leitura) para ela ver as grades em ' +
+        'calendário e imagem. ANTES de chamar, mostre a grade (`montar_grade`) e espere o "sim" explícito dela: salvar com `letra` ' +
+        'SOBRESCREVE a grade daquela letra. Cada pessoa tem no máximo 3 grades, A, B e C; sem `letra`, a nova ocupa a menor letra livre. ' +
+        'Com as 3 ocupadas e sem `letra`, a chamada falha listando A, B e C com as descrições: pergunte à pessoa qual substituir e chame de ' +
+        'novo com `letra`. Grade com choque de horário é recusada. A `descricao` tem até 40 caracteres (ex.: "Manhãs livres"). Todas as grades ' +
+        'vencem na mesma data (`expiresAt`, o fim do período de trancamento): depois dela somem e as letras ficam livres. Guarda só os dados ' +
+        'públicos da oferta, no banco desta plataforma; não escreve no SIGAA e não matricula. Só SIGAA.',
+      inputSchema: {
+        conta: CONTA,
+        turmaIds: z.array(z.string()).min(1).max(12).describe('`turmaId` das turmas da grade (uma por disciplina), as mesmas de `montar_grade`.'),
+        descricao: z.string().min(1).max(80).describe('Texto curto que identifica a grade, até 40 caracteres.'),
+        letra: z.enum(['A', 'B', 'C']).optional().describe('Letra a usar ou sobrescrever. Sem ela, a menor letra livre.'),
+      },
+    },
+    (args) => run(() => uc.salvarGrade(p, args)),
+  );
+
+  server.registerTool(
+    'minhas_grades',
+    {
+      title: 'Minhas grades salvas',
+      annotations: { title: 'Minhas grades salvas', readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      description:
+        'Lista as grades salvas da pessoa (letra e descrição) e gera um link NOVO de 48 h para vê-las (o de antes pode ter vencido). ' +
+        'Não consulta o SIGAA. Lista vazia = nenhuma grade salva (ou todas venceram).',
+      inputSchema: {},
+    },
+    () => run(() => uc.minhasGrades(p)),
+  );
+
+  server.registerTool(
     'opcoes_de_matricula',
     {
       title: 'Opções de matrícula',
@@ -300,7 +346,7 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
         'período), do curso dela, separadas por natureza: `obrigatorias` (com o semestre sugerido; as atrasadas primeiro), ' +
         '`optativas`, `complementares` e `livres` (ofertadas ao curso mas fora da estrutura dele). Cada opção traz as turmas ' +
         'com horário (blocos de dia e hora) e vagas. `indisponiveis` lista o que está ofertado mas ela não pode (bloqueada por ' +
-        'pré-requisito, com o que falta, ou já em curso); `jaCumpridas` só conta. `horasQueFaltam` por natureza ajuda a pesar ' +
+        'pré-requisito, com o que falta, ou já em curso); `jaCumpridas` conta as ofertadas já cumpridas e `cumpridas` lista TODAS as obrigatórias que a pessoa já cumpriu (ofertadas ou não), com `status` `cumprida`, `cumprida_adiantada` (de período à frente do atual) ou `cumprida_por_equivalencia`: uma matéria ausente de `obrigatorias` pode estar ali, já feita, e NÃO falta. `horasQueFaltam` por natureza ajuda a pesar ' +
         'as escolhas. Use ANTES de montar uma grade ou quando perguntarem o que dá para pegar. Se `ofertaPublicada` for false, ' +
         'diga à pessoa que ainda não há oferta. A situação vem do histórico que a pessoa importou em "Vida acadêmica" (uma foto, ' +
         'não o SIGAA de agora); sem importação, nada é verificado e `avisos` diz isso. Só SIGAA. ' + AO_VIVO,
@@ -321,8 +367,8 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
       title: 'Histórico de ofertas de uma disciplina',
       annotations: { title: 'Histórico de ofertas de uma disciplina', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
       description:
-        'Em quais dos últimos semestres UMA disciplina (pelo CÓDIGO, ex.: ENGC32) teve turma ofertada para o curso da pessoa: ' +
-        'por semestre, quantas turmas, capacidade e códigos de horário, e um `resumo.periodicidade` (todo_semestre, ' +
+        'Em quais dos últimos semestres UMA disciplina (pelo CÓDIGO, ex.: ENGC32) teve turma ofertada em qualquer curso (busca geral): ' +
+        'por semestre, quantas turmas, capacidade e horários (cada um com o `codigo` e os `blocos` de dia 1 domingo ... 7 sábado, início e fim), e um `resumo.periodicidade` (todo_semestre, ' +
         'so_primeiro_semestre, so_segundo_semestre, irregular ou nunca_ofertada). Serve para planejar: decidir o que deixar ' +
         'para depois conforme a disciplina costuma ou não ser ofertada. A janela é FIXA: 4 semestres, terminando no ' +
         '`semestreDaMatricula` (decidido pelo calendário acadêmico: vale até o fim do período de trancamento do semestre e depois passa ao ' +

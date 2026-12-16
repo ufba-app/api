@@ -1,0 +1,71 @@
+import type { GradeMontada, TurmaEscolhida } from '../../application/academic/schedule-builder';
+import type { GradesSalvasService } from '../../application/academic/saved-grades.service';
+import type { MontarGradeService } from '../../application/academic/schedule-builder';
+import type { SemestreDaMatriculaService } from '../../application/calendar/enrollment-term';
+import type { ConsultaService } from '../../application/live/consulta.service';
+import type { DownloadLinks } from '../../application/live/download-links';
+import type { EntregaService } from '../../application/live/entrega.service';
+import type { McpPrincipal } from './mcp-ports';
+import { McpUseCasesImpl } from './mcp-use-cases';
+
+const p = { userId: 'u1', clientId: 'c1', permissions: new Set<string>() } as unknown as McpPrincipal;
+const turma = (codigo: string, extra: Partial<TurmaEscolhida> = {}): TurmaEscolhida => ({
+  turmaId: `${codigo}-1`, codigo, nome: `Disciplina ${codigo}`, turma: '01', local: 'PAF 1', horario: '24N12', carga: 68,
+  natureza: 'obrigatoria', atrasada: false, blocos: [{ dia: 2, inicio: '18:30', fim: '20:20' }], ...extra,
+});
+const grade = (extra: Partial<GradeMontada> = {}): GradeMontada => ({
+  periodo: '2027.1', ofertaPublicada: true, turmas: [turma('ENGC32')], naoEncontradas: [], aulas: [], conflitos: [], semConflitos: true, cargaTotal: 68,
+  opcoesQueCabem: { obrigatorias: [], optativas: [], complementares: [], livres: [] }, semTurmaQueCaiba: [], avisos: [], ...extra,
+});
+
+function uc(g: GradeMontada) {
+  const salvar = jest.fn(async () => ({ plan: { letter: 'A' }, todas: [], link: { url: 'https://meu.ufba.app/g/x', validUntil: 'v' } }));
+  const impl = new McpUseCasesImpl(
+    {} as ConsultaService, {} as DownloadLinks, {} as EntregaService, undefined,
+    { janela: async () => ({ term: '2027.1', ultimaData: '2027-05-15' }) } as unknown as SemestreDaMatriculaService,
+    undefined,
+    { montar: async () => g } as unknown as MontarGradeService,
+    { salvar } as unknown as GradesSalvasService,
+  );
+  return { impl, salvar };
+}
+let g: GradeMontada;
+const input = { turmaIds: ['ENGC32-1'], descricao: 'Noites' };
+
+describe('salvarGrade (MCP)', () => {
+  it('guarda a cópia dos dados públicos da oferta, com a janela do semestre, e devolve o link', async () => {
+    g = grade({ turmas: [turma('ENGC32'), turma('MATA01', { natureza: 'livre', carga: null, horario: null, blocos: [] })] });
+    const { impl, salvar } = uc(g);
+    const r = (await impl.salvarGrade(p, { ...input, letra: 'B' })) as { salva: boolean; avisos: string[] };
+    expect(r.salva).toBe(true);
+    expect(r.avisos).toEqual([expect.stringContaining('MATA01 está sem horário')]);
+    expect(salvar).toHaveBeenCalledWith('u1', {
+      term: '2027.1',
+      description: 'Noites',
+      letter: 'B',
+      ultimaDataDaJanela: '2027-05-15',
+      courses: [
+        { code: 'ENGC32', name: 'Disciplina ENGC32', group: '01', schedule: '24N12', place: 'PAF 1', hours: 68, nature: 'Obrigatória', late: false, blocks: [{ weekday: 2, start: '18:30', end: '20:20' }] },
+        { code: 'MATA01', name: 'Disciplina MATA01', group: '01', schedule: '', place: 'PAF 1', hours: 0, nature: 'Livre', late: false, blocks: [] },
+      ],
+    });
+  });
+
+  it('recusa grade com choque de horário, dizendo quais disciplinas, o dia e a hora', async () => {
+    g = grade({ semConflitos: false, conflitos: [{ a: { turmaId: 'a', codigo: 'ENGC32', turma: '01' }, b: { turmaId: 'b', codigo: 'MATA01', turma: '01' }, dia: 2, inicio: '18:30', fim: '20:20' }] });
+    const { impl, salvar } = uc(g);
+    await expect(impl.salvarGrade(p, input)).rejects.toThrow('ENGC32 × MATA01 (segunda, 18:30-20:20)');
+    expect(salvar).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['sem oferta publicada', { ofertaPublicada: false }, 'oferta'],
+    ['turma fora da oferta', { naoEncontradas: ['zzz'] }, 'zzz'],
+    ['nenhuma turma', { turmas: [] }, 'Nenhuma turma'],
+    ['mesma disciplina duas vezes', { turmas: [turma('ENGC32'), turma('ENGC32', { turmaId: 'x', turma: '02' })] }, 'ENGC32'],
+  ] as [string, Partial<GradeMontada>, string][])('recusa: %s', async (_n, extra, trecho) => {
+    const { impl, salvar } = uc(grade(extra));
+    await expect(impl.salvarGrade(p, input)).rejects.toThrow(trecho);
+    expect(salvar).not.toHaveBeenCalled();
+  });
+});

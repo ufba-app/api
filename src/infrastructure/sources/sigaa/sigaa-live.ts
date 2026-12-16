@@ -221,7 +221,7 @@ export class SigaaLive implements LiveSource {
 
   /**
    * Turmas ofertadas pela busca "Consultar Turma" do portal: portal, postback do menu e busca (3 requisições, em sequência).
-   * A busca é sempre travada no curso da pessoa (lido do portal e casado com a lista do formulário); a unidade é resolvida pelo
+   * A busca vem no curso da pessoa (lido do portal e casado com a lista do formulário), salvo com `filtro.geral` (todos os cursos); a unidade é resolvida pelo
    * nome contra a lista do formulário (ambígua ou desconhecida vira erro com os candidatos, sem enviar a busca).
    */
   consultarTurmas(ctx: SourceContext, filtro: FiltroTurmas): Promise<TurmasOfertadas> {
@@ -233,7 +233,7 @@ export class SigaaLive implements LiveSource {
   }
 
   /**
-   * Em quais dos 4 últimos semestres (janela fixa, até o seguinte ao atual) a disciplina teve turma no curso da pessoa. Portal e
+   * Em quais dos 4 últimos semestres (janela fixa, até o seguinte ao atual) a disciplina teve turma em qualquer curso (busca geral). Portal e
    * menu uma vez só; cada semestre é um POST de busca reaproveitando o formulário da página anterior: 2 + 4 requisições, em sequência.
    */
   historicoOfertas(ctx: SourceContext, input: { disciplina: string; ate?: string }): Promise<HistoricoOfertas> {
@@ -253,7 +253,7 @@ export class SigaaLive implements LiveSource {
       const semestres: OfertaDoSemestre[] = [];
       let nome: string | null = null;
       for (const periodo of periodos) {
-        const html = await s.postback(acaoDaBusca(form), this.montarOuErro(form, { periodo, disciplina: codigo }, cursoId));
+        const html = await s.postback(acaoDaBusca(form), this.montarOuErro(form, { periodo, disciplina: codigo, geral: true }, cursoId));
         const achadas = parse(() => parseTurmasOfertadas(html)).componentes.filter((c) => c.codigo === codigo);
         const turmas = achadas.flatMap((c) => c.turmas);
         nome ??= achadas[0]?.nome ?? null;
@@ -262,7 +262,7 @@ export class SigaaLive implements LiveSource {
           ofertada: turmas.length > 0,
           turmas: turmas.length,
           capacidade: turmas.reduce((soma, t) => soma + (t.vagas?.capacidade ?? 0), 0),
-          horarios: [...new Set(turmas.flatMap((t) => (t.horario ? [t.horario.codigo] : [])))],
+          horarios: [...new Map(turmas.flatMap((t) => (t.horario ? [[t.horario.codigo, { codigo: t.horario.codigo, blocos: t.horario.blocos }] as const] : []))).values()],
         });
         // A página da busca traz o formulário de volta: a próxima busca parte dela (o ViewState já é o dela).
         form = parse(() => parseFormularioBusca(html));
@@ -271,7 +271,7 @@ export class SigaaLive implements LiveSource {
       // O semestre da matrícula sem turma desta disciplina pode ser só "a oferta ainda não saiu": uma busca do curso inteiro tira a dúvida.
       let ofertaPublicada = semestres[0].ofertada;
       if (!ofertaPublicada) {
-        const html = await s.postback(acaoDaBusca(form), this.montarOuErro(form, { periodo: periodos[0] }, cursoId));
+        const html = await s.postback(acaoDaBusca(form), this.montarOuErro(form, { periodo: periodos[0], geral: true }, cursoId));
         ofertaPublicada = parse(() => parseTurmasOfertadas(html)).total > 0;
       }
       return {

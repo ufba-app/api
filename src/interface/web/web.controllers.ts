@@ -55,6 +55,8 @@ import { PermissionsService } from '../../application/permissions/permissions.se
 import { MeCalendar } from '../../application/web/me-calendar.service';
 import { ConnectionStatus } from '../../application/web/connection-status';
 import { quem } from './data.controller';
+import { GradesSalvasService } from '../../application/academic/saved-grades.service';
+import { normalizarNome } from '../mcp/mcp-use-cases';
 import { NotificationSettings } from '../../application/notifications/notification-settings.service';
 import { PushDevices } from '../../application/notifications/push-devices.service';
 import { z } from 'zod';
@@ -631,6 +633,27 @@ export class AuthorizedAppsController {
   @UseGuards(SessionGuard)
   async revokePermission(@Principal() p: WebPrincipal | null, @Param('clientId') clientId: string, @Param('key') key: string): Promise<void> {
     await this.web.revokePermission(must(p), clientId, parseInput(z.enum(PERMISSION_KEYS), key, invalidRequest));
+  }
+}
+
+/**
+ * Grades salvas abertas por link assinado (`/g/<token>` no painel). Público e sem cookie: quem tem o token lê as grades da pessoa
+ * (só leitura, 48 h). Token inválido é 404 e vencido é 410; nada no erro diz de quem é o token.
+ */
+@Controller('shared-grades')
+@UseFilters(ApiErrorFilter)
+export class SharedGradesController {
+  constructor(private readonly grades: GradesSalvasService) {}
+
+  @Get(':token')
+  @Header('Cache-Control', 'no-store')
+  @Header('Referrer-Policy', 'no-referrer')
+  async ver(@Param('token') token: string) {
+    const r = await this.grades.verCompartilhada(token);
+    if (r.status === 'invalid') throw new ApiError(404, 'not_found', 'Link inválido.');
+    if (r.status === 'expired') throw new ApiError(410, 'link_expired', 'Este link venceu. Peça um novo ao agente.');
+    // O SIGAA guarda o nome em maiúsculas: a página mostra com a caixa de nome próprio.
+    return { ...r.view, student: normalizarNome(r.view.student) };
   }
 }
 

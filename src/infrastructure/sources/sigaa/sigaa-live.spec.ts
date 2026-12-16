@@ -344,7 +344,8 @@ describe('SigaaLive', () => {
       const h = await live.historicoOfertas(ctx, { disciplina: 'engc32' });
       expect(reqs).toEqual([`GET ${PORTAL}`, `POST ${PORTAL}`, ...Array(4).fill(`POST ${BUSCA_TURMA}`)]);
       expect(posts.slice(1).map((p) => `${p.fields['form:inputAno']}.${p.fields['form:inputPeriodo']}`)).toEqual(['2027.1', '2026.2', '2026.1', '2025.2']);
-      expect(posts[1].fields).toMatchObject({ 'form:checkCodigo': 'on', 'form:inputCodDisciplina': 'ENGC32', 'form:selectCurso': '1876880' });
+      expect(posts[1].fields).toMatchObject({ 'form:checkCodigo': 'on', 'form:inputCodDisciplina': 'ENGC32' });
+      expect(posts[1].fields['form:checkCurso']).toBeUndefined();
       expect(h.disciplina).toEqual({ codigo: 'ENGC32', nome: 'ANÁLISE DE CIRCUITOS I' });
       expect(h.semestres.map((x) => [x.periodo, x.ofertada, x.turmas, x.capacidade])).toEqual([
         ['2027.1', true, 2, 90],
@@ -352,7 +353,8 @@ describe('SigaaLive', () => {
         ['2026.1', true, 2, 90],
         ['2025.2', false, 0, 0],
       ]);
-      expect(h.semestres[0].horarios).toEqual(['24N12', '35M56']);
+      expect(h.semestres[0].horarios.map((x) => x.codigo)).toEqual(['24N12', '35M56']);
+    expect(h.semestres[0].horarios[0].blocos).toEqual([expect.objectContaining({ dia: 2, inicio: '18:30', fim: '20:20' }), expect.objectContaining({ dia: 4, inicio: '18:30', fim: '20:20' })]);
       expect(h.resumo).toEqual({ consultados: 4, comOferta: 2, periodicidade: 'so_primeiro_semestre' });
     });
 

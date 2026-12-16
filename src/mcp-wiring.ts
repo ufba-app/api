@@ -53,6 +53,7 @@ import {
   SigaaVaultRepository,
   SourceAccountRepository,
   SourceBindingRepository,
+  UserRepository,
 } from './application/ports/repositories';
 import { SourceBindings } from './application/identity/source-bindings';
 import { HmacSubjectHasher } from './infrastructure/crypto/hmac-subject-hasher';
@@ -78,6 +79,9 @@ import { McpUseCasesImpl } from './interface/mcp/mcp-use-cases';
 import { SemestreDaMatriculaService } from './application/calendar/enrollment-term';
 import { OpcoesDeMatriculaService } from './application/academic/enrollment-options';
 import { MontarGradeService } from './application/academic/schedule-builder';
+import { GradesSalvasService } from './application/academic/saved-grades.service';
+import { SavedGradeRepository, SharedGradeLinks } from './application/ports/saved-grades';
+import { HmacSharedGradeLinks } from './infrastructure/crypto/shared-grade-links';
 import { CalendarLogRepository } from './application/ports/calendar';
 import { MCP_ACADEMIC, MCP_AUTH, MCP_CLINICA, MCP_MEMORY, MCP_USE_CASES } from './interface/mcp/mcp-ports';
 import { AcademicReader } from './application/academic/academic-reader';
@@ -110,6 +114,7 @@ export const mcpProviders: Provider[] = [
       gmail: GmailService | undefined,
       calendarLogs: CalendarLogRepository,
       academic: AcademicReader,
+      grades: GradesSalvasService,
     ) => {
       const semestre = new SemestreDaMatriculaService(calendarLogs);
       return new McpUseCasesImpl(
@@ -120,9 +125,18 @@ export const mcpProviders: Provider[] = [
         semestre,
         new OpcoesDeMatriculaService(consulta, academic, semestre),
         new MontarGradeService(consulta, academic, semestre),
+        grades,
       );
     },
-    inject: [ConsultaService, DownloadLinks, EntregaService, GmailService, CalendarLogRepository, MCP_ACADEMIC],
+    inject: [ConsultaService, DownloadLinks, EntregaService, GmailService, CalendarLogRepository, MCP_ACADEMIC, GradesSalvasService],
+  },
+  // Grades salvas e o link assinado de 48 h (HMAC com chave derivada da SECRETS_KEY).
+  { provide: SharedGradeLinks, useFactory: () => new HmacSharedGradeLinks() },
+  {
+    provide: GradesSalvasService,
+    useFactory: (saved: SavedGradeRepository, links: SharedGradeLinks, users: UserRepository) =>
+      new GradesSalvasService(saved, links, users, () => webEnv().webOrigin),
+    inject: [SavedGradeRepository, SharedGradeLinks, UserRepository],
   },
   // Gmail ao vivo (app interno: GOOGLE_CLIENT_ID/SECRET). Sem as credenciais não existe (undefined) e o app sobe igual.
   {
@@ -391,6 +405,8 @@ export const mcpExports = [
   MCP_MEMORY,
   MCP_CLINICA,
   MCP_ACADEMIC,
+  SharedGradeLinks,
+  GradesSalvasService,
   OAUTH_SERVICE,
   GOOGLE_LINK,
   MOODLE_LINK,

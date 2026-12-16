@@ -240,6 +240,18 @@ describe('ferramentas acadêmicas: formato (leitor real)', () => {
     expect(opt.componentes.map((c: { codigo: string }) => c.codigo)).toContain('OPT001');
   });
 
+  it('meu_progresso foco cumpridas: só obrigatórias cumpridas, com a situação explícita; o resumo lista as adiantadas', async () => {
+    const { reader } = await leitorReal();
+    const client = await connect(reader);
+    const d = dado(await client.callTool({ name: 'meu_progresso', arguments: { foco: 'cumpridas' } }));
+    expect(d.componentes.length).toBeGreaterThan(0);
+    expect(d.componentes.every((c: { situacao: string; natureza: string }) => c.natureza === 'obrigatoria' && c.situacao.startsWith('cumprida'))).toBe(true);
+    const adiantadas = d.componentes.filter((c: { situacao: string }) => c.situacao === 'cumprida_adiantada').map((c: { codigo: string }) => c.codigo);
+    expect([...d.resumo.cumpridasAdiantadas].sort()).toEqual([...adiantadas].sort());
+    const sem = dado(await client.callTool({ name: 'meu_progresso', arguments: {} }));
+    expect(Array.isArray(sem.resumo.cumpridasAdiantadas)).toBe(true);
+  });
+
   it('ver_grade sem período: só os obrigatórios, por período; com período: os daquele período', async () => {
     const { reader, comps } = await leitorReal();
     const client = await connect(reader);

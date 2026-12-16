@@ -15,6 +15,7 @@ import {
   NotificationSettingsController,
   ConnectionsController,
   PairingsController,
+  SharedGradesController,
   SessionController,
   SigaaPasskeyController,
 } from './web.controllers';
@@ -41,6 +42,7 @@ import { DataGuard, OptionalSessionGuard, SessionGuard } from './web-auth';
     AuthorizeRequestsController,
     AuthorizedAppsController,
     ClientLogosController,
+    SharedGradesController,
     DataController,
     OpenApiController,
   ],

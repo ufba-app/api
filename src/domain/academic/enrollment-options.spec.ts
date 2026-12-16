@@ -1,5 +1,5 @@
 import { classificarOfertas, filtrarPorNatureza } from './enrollment-options';
-import type { ComponentProgress } from './progress';
+import { isAdvanced, type ComponentProgress } from './progress';
 
 const cp = (code: string, nature: ComponentProgress['nature'], state: ComponentProgress['state'], extra: Partial<ComponentProgress> = {}): ComponentProgress => ({
   code,
@@ -93,5 +93,47 @@ describe('filtrarPorNatureza', () => {
     expect(ob.obrigatorias.map((x) => x.codigo)).toEqual(['ENG1']);
     expect(ob.indisponiveis.map((x) => x.codigo)).toEqual(['ENG4']);
     expect(filtrarPorNatureza(todas, 'livre').livres.map((x) => x.codigo)).toEqual(['MAT9']);
+  });
+});
+
+describe('matérias adiantadas (cumpridas de período à frente)', () => {
+  const progresso = {
+    currentTerm: 4,
+    required: [
+      cp('ENG1', 'REQUIRED', 'AVAILABLE', { term: 4 }),
+      cp('ENG2', 'REQUIRED', 'DONE', { term: 2 }),
+      cp('ENG8', 'REQUIRED', 'DONE', { term: 7 }),
+      cp('ENG9', 'REQUIRED', 'DONE_VIA_EQUIVALENCE', { term: 6 }),
+      cp('ENG10', 'REQUIRED', 'DONE_VIA_EQUIVALENCE', { term: 3 }),
+      cp('ENG11', 'REQUIRED', 'AVAILABLE', { term: 9 }),
+    ],
+    electives: [],
+    complementary: [],
+  };
+
+  it('lista todas as obrigatórias cumpridas, ofertadas ou não, com status explícito e em ordem de período', () => {
+    const r = classificarOfertas(of('ENG1'), progresso);
+    expect(r.cumpridas).toEqual([
+      { codigo: 'ENG2', semestreSugerido: 2, status: 'cumprida' },
+      { codigo: 'ENG10', semestreSugerido: 3, status: 'cumprida_por_equivalencia' },
+      { codigo: 'ENG9', semestreSugerido: 6, status: 'cumprida_adiantada' },
+      { codigo: 'ENG8', semestreSugerido: 7, status: 'cumprida_adiantada' },
+    ]);
+    // a adiantada que não está nas pendentes continua ausente de obrigatorias: é por isso que o status existe
+    expect(r.obrigatorias.map((o) => o.codigo)).toEqual(['ENG1']);
+  });
+
+  it('isAdvanced: só cumprida e só de período maior que o atual; sem período atual, nunca', () => {
+    expect(isAdvanced(cp('X', 'REQUIRED', 'DONE', { term: 5 }), 4)).toBe(true);
+    expect(isAdvanced(cp('X', 'REQUIRED', 'DONE', { term: 4 }), 4)).toBe(false);
+    expect(isAdvanced(cp('X', 'REQUIRED', 'AVAILABLE', { term: 9 }), 4)).toBe(false);
+    expect(isAdvanced(cp('X', 'REQUIRED', 'DONE', { term: 9 }), null)).toBe(false);
+  });
+
+  it('filtrar por natureza mantém as cumpridas só para obrigatórias; sem histórico, lista vazia', () => {
+    const r = classificarOfertas(of('ENG1'), progresso);
+    expect(filtrarPorNatureza(r, 'obrigatoria').cumpridas).toHaveLength(4);
+    expect(filtrarPorNatureza(r, 'optativa').cumpridas).toEqual([]);
+    expect(classificarOfertas(of('ENG1'), null).cumpridas).toEqual([]);
   });
 });

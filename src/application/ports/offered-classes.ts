@@ -1,9 +1,11 @@
 /** Turmas ofertadas (busca "Consultar Turma" do SIGAA, de dentro do portal). Leitura ao vivo: nada é gravado. */
 
-/** O curso NÃO é filtro: a busca é sempre travada no curso da pessoa, lido do portal dela. */
+/** Padrão: o curso da pessoa (lido do portal). `geral: true` tira o filtro de curso e busca em todos os cursos. */
 export interface FiltroTurmas {
   /** "2027.1". Padrão: o que o formulário do SIGAA traz preenchido (o semestre atual). */
   periodo?: string;
+  /** `true`: busca geral, em todos os cursos. Padrão: o curso da pessoa. */
+  geral?: boolean;
   /** Nome (ou parte) da unidade (departamento, coordenação). */
   unidade?: string;
   /** Código ("ENGC32") ou nome da disciplina. */
@@ -87,11 +89,11 @@ export interface OfertaDoSemestre {
   turmas: number;
   /** Soma das capacidades das turmas. */
   capacidade: number;
-  /** Códigos de horário distintos ("24N12"). */
-  horarios: string[];
+  /** Horários distintos: o código ("24N12") e os blocos já decodificados (dia 1 domingo ... 7 sábado; HH:mm). */
+  horarios: { codigo: string; blocos: BlocoHorario[] }[];
 }
 
-/** Como uma disciplina foi ofertada nos últimos semestres (sempre no curso da pessoa). */
+/** Como uma disciplina foi ofertada nos últimos semestres, em qualquer curso (busca geral). */
 export interface HistoricoOfertas {
   disciplina: { codigo: string; nome: string | null };
   /** O semestre em que a janela termina (o da matrícula) e se o SIGAA já publicou oferta de turmas do curso para ele. */

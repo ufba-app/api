@@ -52,11 +52,20 @@ describe('MontarGradeService', () => {
   it('uma escolha sem choque: semana, carga e o que ainda cabe', async () => {
     const g = await montar().montar(quem, undefined, ['a-1']);
     expect(g).toMatchObject({ periodo: '2027.1', ofertaPublicada: true, semConflitos: true, cargaTotal: 60, naoEncontradas: [] });
-    expect(g.turmas).toEqual([{ turmaId: 'a-1', codigo: 'A1', nome: 'Alfa', turma: '01', local: 'ENG', horario: '24N12', carga: 60 }]);
+    expect(g.turmas).toEqual([{ turmaId: 'a-1', codigo: 'A1', nome: 'Alfa', turma: '01', local: 'ENG', horario: '24N12', carga: 60, natureza: 'obrigatoria', atrasada: false, blocos: [{ dia: 2, inicio: '18:30', fim: '20:20' }, { dia: 4, inicio: '18:30', fim: '20:20' }] }]);
     expect(g.aulas.map((a) => `${a.dia} ${a.inicio} ${a.codigo}`)).toEqual(['2 18:30 A1', '4 18:30 A1']);
     // B1 só cabe pela turma 02 (a 01 bate com A1); C1 bate sempre; D1 está bloqueada e não é opção.
     expect(g.opcoesQueCabem.obrigatorias.map((o) => [o.codigo, o.turmas.map((t) => t.turmaId)])).toEqual([['B1', ['b-2']]]);
     expect(g.semTurmaQueCaiba).toEqual([{ codigo: 'C1', nome: 'Gama (bate sempre)' }]);
+  });
+
+  it('natureza, atraso e blocos de cada turma escolhida; fora da estrutura do curso é livre', async () => {
+    const prog = { ...progresso, required: [cp('A1', 'REQUIRED', 'AVAILABLE', { late: true }), ...progresso.required.slice(1)], electives: [cp('B1', 'ELECTIVE', 'AVAILABLE')] } as unknown as Progress;
+    const g = await montar({ progress: prog }).montar(quem, undefined, ['a-1', 'b-2']);
+    expect(g.turmas.map((t) => [t.codigo, t.natureza, t.atrasada])).toEqual([['A1', 'obrigatoria', true], ['B1', 'optativa', false]]);
+    expect(g.turmas[1].blocos).toEqual([{ dia: 3, inicio: '10:40', fim: '12:30' }]);
+    const sem = await montar({ progress: new AcademicNotReadyError('NEVER_IMPORTED') }).montar(quem, undefined, ['a-1']);
+    expect(sem.turmas[0]).toMatchObject({ natureza: 'livre', atrasada: false });
   });
 
   it('duas turmas que batem: lista o choque com as disciplinas, dia e hora', async () => {

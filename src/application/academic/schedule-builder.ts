@@ -19,6 +19,12 @@ export interface TurmaEscolhida {
   /** Código de horário do SIGAA ("24N12"); nulo se o SIGAA ainda não publicou. */
   horario: string | null;
   carga: number | null;
+  /** `livre` quando a disciplina não está na estrutura do curso (ou não há histórico importado). */
+  natureza: 'obrigatoria' | 'optativa' | 'complementar' | 'livre';
+  /** Obrigatória de semestre anterior ao atual que ainda falta. */
+  atrasada: boolean;
+  /** Dias e horas já decodificados do código de horário (dia 1 domingo ... 7 sábado; HH:mm de Salvador). */
+  blocos: { dia: number; inicio: string; fim: string }[];
 }
 
 export interface OpcaoQueCabe {
@@ -74,7 +80,8 @@ export class MontarGradeService {
   async montar(quem: Quem, conta: string | undefined, turmaIds: readonly string[]): Promise<GradeMontada> {
     const ids = [...new Set(turmaIds)].slice(0, MAX_TURMAS_NA_GRADE);
     const alvo = (await this.semestre?.resolver()) ?? undefined;
-    const oferta: TurmasOfertadas = await this.consulta.consultarTurmas(quem, conta, alvo ? { periodo: alvo } : {});
+    // Busca geral: a grade aceita turmas de qualquer curso, não só a do curso da pessoa.
+    const oferta: TurmasOfertadas = await this.consulta.consultarTurmas(quem, conta, { ...(alvo ? { periodo: alvo } : {}), geral: true });
     const periodo = alvo ?? oferta.componentes[0]?.turmas[0]?.periodo ?? null;
     const avisos: string[] = [];
     if (turmaIds.length > MAX_TURMAS_NA_GRADE) avisos.push(`Só as ${MAX_TURMAS_NA_GRADE} primeiras turmas entraram na grade.`);
@@ -95,7 +102,12 @@ export class MontarGradeService {
       avisos.push(`${e.message} Enquanto isso, nada foi verificado contra o seu histórico.`);
     }
     const cargas = new Map<string, number>();
-    for (const c of [...(progress?.required ?? []), ...(progress?.electives ?? []), ...(progress?.complementary ?? [])]) cargas.set(c.code, c.hours);
+    const situacao = new Map<string, { natureza: TurmaEscolhida['natureza']; atrasada: boolean }>();
+    const NATUREZA = { REQUIRED: 'obrigatoria', ELECTIVE: 'optativa', COMPLEMENTARY: 'complementar' } as const;
+    for (const c of [...(progress?.required ?? []), ...(progress?.electives ?? []), ...(progress?.complementary ?? [])]) {
+      cargas.set(c.code, c.hours);
+      situacao.set(c.code, { natureza: NATUREZA[c.nature], atrasada: c.late });
+    }
 
     const achadas = ids.filter((id) => todas.has(id)).map((id) => todas.get(id)!);
     const naoEncontradas = ids.filter((id) => !todas.has(id));
@@ -104,7 +116,7 @@ export class MontarGradeService {
 
     const duplicadas = [...codigosEscolhidos].filter((c) => achadas.filter((a) => a.codigo === c).length > 1);
     if (duplicadas.length) avisos.push(`Mais de uma turma da mesma disciplina na escolha: ${duplicadas.join(', ')}.`);
-    if (naoEncontradas.length) avisos.push(`Estas turmas não estão na oferta do seu curso neste semestre: ${naoEncontradas.join(', ')}.`);
+    if (naoEncontradas.length) avisos.push(`Estas turmas não estão na oferta deste semestre: ${naoEncontradas.join(', ')}.`);
 
     const classificadas = classificarOfertas(oferta.componentes, progress);
     for (const i of classificadas.indisponiveis) {
@@ -132,7 +144,7 @@ export class MontarGradeService {
     return {
       periodo,
       ofertaPublicada: true,
-      turmas: achadas.map((a) => ({ turmaId: a.turma.turmaId, codigo: a.codigo, nome: a.nome, turma: a.turma.turma, local: a.turma.local, horario: a.turma.horario?.codigo ?? null, carga: cargas.get(a.codigo) ?? null })),
+      turmas: achadas.map((a) => ({ turmaId: a.turma.turmaId, codigo: a.codigo, nome: a.nome, turma: a.turma.turma, local: a.turma.local, horario: a.turma.horario?.codigo ?? null, carga: cargas.get(a.codigo) ?? null, natureza: situacao.get(a.codigo)?.natureza ?? 'livre', atrasada: situacao.get(a.codigo)?.atrasada ?? false, blocos: a.turma.horario?.blocos ?? [] })),
       naoEncontradas,
       aulas: aulasDaSemana(escolha),
       conflitos,
