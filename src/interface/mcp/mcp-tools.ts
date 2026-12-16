@@ -250,13 +250,13 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
         'matrícula, escolher disciplinas, montar grade de horário e ver choque de horário. Cada turma traz docentes, tipo, ' +
         'modalidade, situação (ABERTA, A DEFINIR DOCENTE...), local, vagas (`matriculados`/`capacidade`) e `horario` com o ' +
         'código do SIGAA e os `blocos` (dia 1 domingo ... 7 sábado, hora da Bahia); `horario: null` = o SIGAA ainda não ' +
-        'publicou horário. ' +
+        'publicou horário. A busca é do CURSO DA PESSOA por padrão; `geral: true` busca em todos os cursos. ' +
         'se a lista vier cortada (`truncado: true`), estreite com os outros filtros. `periodo` no formato 2027.1 ' +
         '(padrão: o semestre atual). Unidade ambígua volta como erro com os candidatos. Só SIGAA. ' + AO_VIVO,
       inputSchema: {
         conta: CONTA,
         periodo: z.string().optional().describe('Ano.semestre, ex.: "2027.1". Padrão: o semestre atual do SIGAA.'),
-        curso: z.string().optional().describe('Nome ou parte do nome de outro curso. Padrão: o curso da pessoa.'),
+        geral: z.boolean().optional().describe('true = busca geral, em todos os cursos. Padrão: o curso da pessoa.'),
         unidade: z.string().optional().describe('Nome ou parte do nome da unidade/departamento.'),
         disciplina: z.string().optional().describe('Código (ENGC32) ou parte do nome da disciplina.'),
         docente: z.string().optional().describe('Nome ou parte do nome do docente.'),

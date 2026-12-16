@@ -99,9 +99,9 @@ describe('resolverOpcao / montarBusca', () => {
     expect(campos['form:checkUnidade']).toBeUndefined();
   });
 
-  it('usa o curso pedido no lugar do padrão, e o padrão quando não há pedido', () => {
-    expect(montarBusca(form, { curso: 'engenharia da computacao' }, '999')['form:selectCurso']).toBe('1876880');
-    expect(montarBusca(form, {}, CURSO)['form:selectCurso']).toBe(CURSO);
+  it('busca geral tira o filtro de curso; o padrão é o curso da pessoa', () => {
+    expect(montarBusca(form, { geral: true }, CURSO)['form:checkCurso']).toBeUndefined();
+    expect(montarBusca(form, {}, CURSO)).toMatchObject({ 'form:checkCurso': 'on', 'form:selectCurso': CURSO });
   });
 
   it('usa o nome da disciplina quando não parece um código', () => {
