@@ -70,6 +70,21 @@ describe('salvarGrade (MCP)', () => {
   });
 });
 
+describe('salvar_grade: entrada das turmas', () => {
+  it('turma precisa de número ou turmaId; sem turmas nem turmaIds, erro claro', async () => {
+    const { impl, salvar } = uc(grade());
+    await expect(impl.salvarGrade(p, { descricao: 'x' })).rejects.toThrow('Informe `turmas`');
+    await expect(impl.salvarGrade(p, { descricao: 'x', turmas: [{ disciplina: 'MATA63' }] })).rejects.toThrow('precisa de `turma`');
+    expect(salvar).not.toHaveBeenCalled();
+  });
+
+  it('aceita turma por disciplina e número', async () => {
+    const { impl, salvar } = uc(grade());
+    await impl.salvarGrade(p, { descricao: 'x', turmas: [{ disciplina: 'ENGC32', turma: '01' }] });
+    expect(salvar).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('salvar_grade: limite da descrição no esquema da ferramenta', () => {
   async function chamar(descricao: string) {
     const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
@@ -80,7 +95,7 @@ describe('salvar_grade: limite da descrição no esquema da ferramenta', () => {
     const [a, b] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 'teste', version: '0' });
     await Promise.all([server.connect(a), client.connect(b)]);
-    return client.callTool({ name: 'salvar_grade', arguments: { turmaIds: ['t1'], descricao } });
+    return client.callTool({ name: 'salvar_grade', arguments: { turmas: [{ disciplina: 'ENGC32', turma: '01' }], descricao } });
   }
 
   it('aceita 40 caracteres (já aparados) e recusa 41, antes de chegar ao caso de uso', async () => {

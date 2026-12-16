@@ -94,7 +94,56 @@ describe('MontarGradeService', () => {
     expect(g.avisos.join(' ')).not.toContain('SIMULAÇÃO');
   });
 
-  describe('turma de outro curso e busca da oferta', () => {
+  describe('conferência ao vivo por código da disciplina', () => {
+  const foraTurma = (id: string, numero: string, blocos: [number, string, string][]) => turma(id, numero, '3M34', blocos);
+  const porCodigo: Record<string, TurmasOfertadas> = {
+    MATA63: { total: 2, truncado: false, componentes: [{ codigo: 'MATA63', nome: 'Engenharia de Software II', turmas: [foraTurma('900', '01', [ter]), foraTurma('901', '02', [qua])] }] },
+    ENGG55: { total: 1, truncado: false, componentes: [{ codigo: 'ENGG55', nome: 'Redes Industriais', turmas: [foraTurma('910', '01', [[5, '18:30', '20:20']])] }] },
+  };
+  const servico = () => {
+    const filtros: { disciplina?: string; geral?: boolean; periodo?: string }[] = [];
+    const svc = new MontarGradeService(
+      { consultarTurmas: async (_q: unknown, _c: unknown, f: { disciplina?: string; geral?: boolean; periodo?: string }) => (filtros.push(f), f.disciplina ? (porCodigo[f.disciplina] ?? { total: 0, truncado: false, componentes: [] }) : oferta),
+        verTurma: async (_q: unknown, _c: unknown, id: string) => {
+          if (id !== '910') throw new Error('não achou');
+          return { turmaId: '910', periodo: '2027.1', periodoLetivo: null, componente: { codigo: 'ENGG55', nome: 'Redes Industriais' }, turma: '01', tipo: 'REGULAR', cargaHoraria: 60, capacidade: 40, local: 'ENG', horario: null, docentes: [], vagasReservadas: [] };
+        },
+      } as unknown as ConsultaService,
+      { progress: async () => ({ progress: progresso }) },
+      { resolver: async () => '2027.1' } as unknown as SemestreDaMatriculaService,
+    );
+    return { svc, filtros };
+  };
+
+  it('uma busca por disciplina (com filtro, geral, no período), além da oferta do curso', async () => {
+    const { svc, filtros } = servico();
+    await svc.montar(quem, undefined, ['900'], [], new Map([['900', 'mata63']]));
+    expect(filtros).toEqual([{ periodo: '2027.1' }, { periodo: '2027.1', disciplina: 'MATA63', geral: true }]);
+  });
+
+  it('"turma 01" é resolvida DENTRO da disciplina: o mesmo número em outra disciplina não confunde', async () => {
+    const { svc } = servico();
+    const g = await svc.montar(quem, undefined, [], [], new Map(), [{ disciplina: 'MATA63', turma: '01' }, { disciplina: 'ENGG55', turma: '1' }]);
+    expect(g.naoEncontradas).toEqual([]);
+    expect(g.turmas.map((t) => [t.turmaId, t.codigo, t.turma])).toEqual([['900', 'MATA63', '01'], ['910', 'ENGG55', '01']]);
+  });
+
+  it('turma que não existe na disciplina (ou disciplina sem oferta) vira não encontrada, com aviso', async () => {
+    const { svc } = servico();
+    const g = await svc.montar(quem, undefined, [], [], new Map(), [{ disciplina: 'MATA63', turma: '09' }, { disciplina: 'XXXX00', turma: '01' }]);
+    expect(g.naoEncontradas).toEqual(['MATA63 turma 09', 'XXXX00 turma 01']);
+    expect(g.avisos).toEqual(expect.arrayContaining([expect.stringContaining('Não achei no SIGAA')]));
+  });
+
+  it('o código informado tem que ser o da turma: id de uma disciplina com o código de outra é recusado', async () => {
+    const { svc } = servico();
+    const g = await svc.montar(quem, undefined, ['910'], [], new Map([['910', 'MATA63']]));
+    expect(g.turmas).toEqual([]);
+    expect(g.avisos).toEqual(expect.arrayContaining([expect.stringContaining('A turma 910 é de ENGG55, não de MATA63')]));
+  });
+});
+
+describe('turma de outro curso e busca da oferta', () => {
   const painel = (id: string, periodo: string, codigo = 'FORA1') => ({
     turmaId: id, periodo, periodoLetivo: null, componente: { codigo, nome: 'Disciplina de outro curso' }, turma: '01', tipo: 'REGULAR', cargaHoraria: 60, capacidade: 40,
     local: 'ICS', horario: { codigo: '3M34', periodoLetivo: null, blocos: [{ dia: 3, inicio: '10:40', fim: '12:30' }] }, docentes: [], vagasReservadas: [],

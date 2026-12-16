@@ -59,6 +59,21 @@ export function normalizarNome(nome: string): string {
     .join(' ');
 }
 
+/** `turmas` (com o código da disciplina) e `turmaIds` (só ids) viram a lista de ids e o mapa id -> código. */
+function turmasDaEntrada(i: { turmas?: { disciplina: string; turma?: string; turmaId?: string }[]; turmaIds?: string[] }): {
+  ids: string[];
+  disciplinas: Map<string, string>;
+  porNumero: { disciplina: string; turma: string }[];
+} {
+  const turmas = i.turmas ?? [];
+  for (const t of turmas) if (!t.turmaId && !t.turma) throw new Error(`A turma de ${t.disciplina} precisa de \`turma\` (o número, ex.: "01") ou \`turmaId\`.`);
+  const disciplinas = new Map(turmas.flatMap((t) => (t.turmaId ? [[t.turmaId, t.disciplina] as const] : [])));
+  const ids = [...new Set([...turmas.flatMap((t) => (t.turmaId ? [t.turmaId] : [])), ...(i.turmaIds ?? [])])];
+  const porNumero = turmas.flatMap((t) => (!t.turmaId && t.turma ? [{ disciplina: t.disciplina, turma: t.turma }] : []));
+  if (ids.length + porNumero.length === 0) throw new Error('Informe `turmas` (disciplina e número da turma) ou `turmaIds`.');
+  return { ids, disciplinas, porNumero };
+}
+
 const DIAS: Record<number, string> = { 1: 'domingo', 2: 'segunda', 3: 'terça', 4: 'quarta', 5: 'quinta', 6: 'sexta', 7: 'sábado' };
 const NATUREZA_SALVA = { obrigatoria: 'Obrigatória', optativa: 'Optativa', complementar: 'Complementar', livre: 'Livre' } as const;
 const INSTRUCAO_LINK_GRADE =
@@ -310,12 +325,14 @@ export class McpUseCasesImpl implements McpUseCases {
 
   async montarGrade(p: McpPrincipal, i: MontarGradeInput) {
     if (!this.grade) throw new Error('A montagem de grade não está disponível neste servidor.');
-    return { grade: await this.grade.montar(quem(p), i.conta, i.turmaIds, i.assumirAprovadas) };
+    const { ids, disciplinas, porNumero } = turmasDaEntrada(i);
+    return { grade: await this.grade.montar(quem(p), i.conta, ids, i.assumirAprovadas, disciplinas, porNumero) };
   }
 
   async salvarGrade(p: McpPrincipal, i: SalvarGradeInput) {
     if (!this.grade || !this.grades) throw new Error('As grades salvas não estão disponíveis neste servidor.');
-    const g = await this.grade.montar(quem(p), i.conta, i.turmaIds, i.assumirAprovadas);
+    const entrada = turmasDaEntrada(i);
+    const g = await this.grade.montar(quem(p), i.conta, entrada.ids, i.assumirAprovadas, entrada.disciplinas, entrada.porNumero);
     const recusa = (m: string) => new GradeInvalidaError('grade_invalida', m);
     if (!g.ofertaPublicada || !g.periodo) throw recusa('Ainda não há oferta de turmas publicada para o semestre da matrícula: não há o que salvar.');
     if (g.naoEncontradas.length) throw recusa(`Estas turmas não estão na oferta do semestre: ${g.naoEncontradas.join(', ')}. Confira os \`turmaId\` e tente de novo.`);
