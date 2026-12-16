@@ -210,3 +210,16 @@ describe('transação do /authorize (e state do Google): 15 min, uso único', ()
     await expect(svc.pending(undefined)).rejects.toThrow('não encontrada ou já utilizada');
   });
 });
+
+describe('identify: o nome do Google segue para o diretório de usuários', () => {
+  it('passa o e-mail e o nome; sem nome, passa só o e-mail', async () => {
+    const users = { findOrCreateByEmail: jest.fn(async () => ({ id: 'u1' })), findByEmail: jest.fn(async () => null), findProfile: jest.fn(async () => null), deleteAccount: jest.fn(async () => undefined) };
+    const { store } = montar();
+    const svc = new OAuthService(store, users, () => 1_000_000);
+    const c = await svc.registerClient({ redirect_uris: [REDIRECT] });
+    const novo = () => svc.begin({ response_type: 'code', client_id: c.clientId, redirect_uri: REDIRECT, code_challenge: CHALLENGE, code_challenge_method: 'S256' });
+    await svc.identify((await novo()).id, 'ana@ufba.br', 'Ana Maria da Silva');
+    await svc.identify((await novo()).id, 'bia@ufba.br');
+    expect(users.findOrCreateByEmail.mock.calls).toEqual([['ana@ufba.br', 'Ana Maria da Silva'], ['bia@ufba.br', undefined]]);
+  });
+});

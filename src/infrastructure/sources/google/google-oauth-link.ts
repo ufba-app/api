@@ -49,7 +49,7 @@ export class GoogleOAuthLink implements GoogleLinkPort {
     return `${GOOGLE_AUTH_URL}?${params.toString()}`;
   }
 
-  async handleLoginCallback(code: string, callbackUrl: string): Promise<{ email: string }> {
+  async handleLoginCallback(code: string, callbackUrl: string): Promise<{ email: string; name?: string }> {
     const c = this.client();
     const tok = await exchangeCode(c, code, callbackUrl);
     const info = await userInfo(c, tok.access_token);
@@ -59,6 +59,7 @@ export class GoogleOAuthLink implements GoogleLinkPort {
     if (info.email_verified !== true || info.hd?.toLowerCase() !== d || !email.endsWith(`@${d}`)) {
       throw new GoogleLinkError(`${email} não é um e-mail @${d}. Entre com a sua conta institucional.`);
     }
-    return { email };
+    const name = info.name?.trim();
+    return { email, ...(name ? { name } : {}) };
   }
 }

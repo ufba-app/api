@@ -126,7 +126,7 @@ export class StubGoogleLink implements GoogleLinkPort {
   async startLoginUrl(): Promise<string> {
     throw new Error('Login com Google ainda não disponível');
   }
-  async handleLoginCallback(): Promise<{ email: string }> {
+  async handleLoginCallback(): Promise<{ email: string; name?: string }> {
     throw new Error('Login com Google ainda não disponível');
   }
 }

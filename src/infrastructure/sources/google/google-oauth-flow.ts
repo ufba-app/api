@@ -16,6 +16,8 @@ export interface UserInfo {
   email?: string;
   email_verified?: boolean;
   hd?: string;
+  /** Nome completo da conta Google (escopo `profile`). */
+  name?: string;
 }
 
 /** Troca o code do callback por tokens. Mensagens sem corpo da resposta: ele pode conter o code/tokens. */
