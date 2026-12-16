@@ -208,7 +208,13 @@ export function outputDates(c: CalendarDocument): Set<string> {
     todas.push(...whenDates(e.when));
     for (const r of e.additionalWindows) todas.push(r.start, r.end);
   }
-  for (const f of c.nonTeachingDays) todas.push(...whenDates(f.when));
+  for (const f of c.nonTeachingDays) {
+    todas.push(...whenDates(f.when));
+    // "23, 24 e 25/06" sai como intervalo 23→25: o dia do meio (24) está coberto, mesmo sem ser uma ponta.
+    if (f.when.type === 'between' && isValidDate(f.when.start) && isValidDate(f.when.end) && f.when.start <= f.when.end) {
+      for (let d = toDate(f.when.start); toIso(d) <= f.when.end && todas.length < 5000; d = new Date(d.getTime() + 86_400_000)) todas.push(toIso(d));
+    }
+  }
   for (const e of c.otherEvents) todas.push(...whenDates(e.when));
   return new Set(todas.filter(isValidDate).map((d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`));
 }
