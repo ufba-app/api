@@ -69,3 +69,23 @@ describe('salvarGrade (MCP)', () => {
     expect(salvar).not.toHaveBeenCalled();
   });
 });
+
+describe('salvar_grade: limite da descrição no esquema da ferramenta', () => {
+  async function chamar(descricao: string) {
+    const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
+    const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js');
+    const { buildMcpServer } = await import('./mcp-tools');
+    const { StubMcpUseCases } = await import('./testing/stub-mcp');
+    const server = buildMcpServer(new StubMcpUseCases(), { userId: 'u1' });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'teste', version: '0' });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    return client.callTool({ name: 'salvar_grade', arguments: { turmaIds: ['t1'], descricao } });
+  }
+
+  it('aceita 40 caracteres (já aparados) e recusa 41, antes de chegar ao caso de uso', async () => {
+    expect((await chamar(`  ${'a'.repeat(40)}  `)).isError).toBeFalsy();
+    const r = await chamar('a'.repeat(41));
+    expect(r.isError).toBe(true);
+  });
+});
