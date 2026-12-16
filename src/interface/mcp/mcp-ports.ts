@@ -5,6 +5,7 @@
  */
 
 import type { AcademicReader } from '../../application/academic/academic-reader';
+import type { PublishedCalendar } from '../../application/calendar/published-calendar';
 import type {
   BookingDeadline,
   DisciplineSituation,
@@ -22,6 +23,10 @@ export const MCP_AUTH = Symbol('MCP_AUTH');
 export const MCP_MEMORY = Symbol('MCP_MEMORY');
 export const MCP_CLINICA = Symbol('MCP_CLINICA');
 export const MCP_ACADEMIC = Symbol('MCP_ACADEMIC');
+export const MCP_CALENDAR = Symbol('MCP_CALENDAR');
+
+/** Calendário acadêmico já publicado (`calendario_academico`). Opcional: sem ele a ferramenta não aparece. Só lê o banco. */
+export type McpCalendar = Pick<PublishedCalendar, 'get'>;
 
 /**
  * Perfil, histórico e grade do curso (`meu_perfil`, `meu_historico`, `meu_progresso`, `ver_grade`, `ver_componente`). Opcional:

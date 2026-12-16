@@ -6,7 +6,8 @@ import { CofreSigaa } from '../src/application/sigaa/cofre-sigaa';
 import { PrismaService } from '../src/infrastructure/persistence/prisma.service';
 import { SessoesSigaa } from '../src/infrastructure/sources/sigaa/sessoes-sigaa';
 import { SigaaLive } from '../src/infrastructure/sources/sigaa/sigaa-live';
-import { MCP_ACADEMIC } from '../src/interface/mcp/mcp-ports';
+import { PublishedCalendar } from '../src/application/calendar/published-calendar';
+import { MCP_ACADEMIC, MCP_CALENDAR } from '../src/interface/mcp/mcp-ports';
 
 /**
  * O grafo de DI do AppModule real resolve (só o Prisma é trocado, para não abrir banco): `ConsultaService` recebe o
@@ -37,6 +38,18 @@ describe('AppModule: ligação do SIGAA ao vivo', () => {
       .compile();
 
     expect(mod.get(MCP_ACADEMIC)).toBeInstanceOf(AcademicReader);
+    await mod.close();
+  });
+
+  it('liga o calendário publicado ao /mcp (MCP_CALENDAR)', async () => {
+    process.env.SECRETS_KEY = Buffer.alloc(32, 1).toString('base64');
+    const { AppModule } = await import('../src/app.module');
+    const mod = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(PrismaService)
+      .useValue({})
+      .compile();
+
+    expect(mod.get(MCP_CALENDAR)).toBeInstanceOf(PublishedCalendar);
     await mod.close();
   });
 });

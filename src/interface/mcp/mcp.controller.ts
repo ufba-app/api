@@ -8,11 +8,13 @@ import { resolveSiasbFlag } from './clinica-tools';
 import {
   MCP_ACADEMIC,
   MCP_AUTH,
+  MCP_CALENDAR,
   MCP_CLINICA,
   MCP_MEMORY,
   MCP_USE_CASES,
   McpAcademic,
   McpAuth,
+  McpCalendar,
   McpClinica,
   McpMemory,
   McpUseCases,
@@ -34,6 +36,7 @@ export class McpController {
     @Optional() @Inject(MCP_MEMORY) private readonly memory?: McpMemory,
     @Optional() @Inject(MCP_CLINICA) private readonly clinica?: McpClinica,
     @Optional() @Inject(MCP_ACADEMIC) private readonly academic?: McpAcademic,
+    @Optional() @Inject(MCP_CALENDAR) private readonly calendar?: McpCalendar,
   ) {}
 
   @Post()
@@ -56,6 +59,7 @@ export class McpController {
       this.memory,
       this.clinica,
       this.academic,
+      this.calendar,
     );
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
