@@ -5,7 +5,7 @@ import type { SemestreDaMatriculaService } from '../calendar/enrollment-term';
 import { ConsultaService, type Quem } from '../live/consulta.service';
 import type { TurmaOfertada, TurmasOfertadas } from '../ports/offered-classes';
 import { AcademicNotReadyError } from './academic-reader';
-import { avisoDeSimulacao, type LeitorDeProgresso } from './enrollment-options';
+import { avisoDeBloqueioPorEmCurso, avisoDeSimulacao, type LeitorDeProgresso } from './enrollment-options';
 
 /** Teto de turmas numa grade: o que cabe numa semana de verdade e limita a resposta. */
 export const MAX_TURMAS_NA_GRADE = 12;
@@ -124,6 +124,7 @@ export class MontarGradeService {
 
     const classificadas = classificarOfertas(oferta.componentes, progress);
     const simulacao = assumir.length > 0 && progress ? avisoDeSimulacao(progress.simulation, avisos) : undefined;
+    if (progress) avisoDeBloqueioPorEmCurso(progress, classificadas.indisponiveis.filter((i) => i.motivo === 'bloqueada'), avisos);
     const simuladasEscolhidas = [...classificadas.obrigatorias, ...classificadas.optativas, ...classificadas.complementares].filter((o) => o.dependeDeSimulacao && codigosEscolhidos.has(o.codigo)).map((o) => o.codigo);
     if (simuladasEscolhidas.length) avisos.push(`${simuladasEscolhidas.join(', ')} só vale(m) se a pessoa for aprovada em ${progress?.simulation.assumed.join(', ')}: depende(m) da simulação.`);
     for (const i of classificadas.indisponiveis) {

@@ -176,7 +176,7 @@ export function registerAcademicTools(server: McpServer, academic: McpAcademic, 
         'faltam), `atrasadas`, `refazer`, `em_curso` e `cumpridas` olham os obrigatórios; `optativas` e `complementares` listam essas naturezas. ' +
         'ATENÇÃO: ausente de `disponiveis` NÃO significa "falta" nem "erro": a pessoa pode já ter cumprido a matéria, inclusive ADIANTADA (de período à frente do atual). ' +
         '`resumo.cumpridasAdiantadas` lista essas obrigatórias e `foco: cumpridas` traz todas as cumpridas, cada uma com `situacao` (`cumprida`, `cumprida_adiantada`, `cumprida_por_equivalencia`). Antes de dizer que uma matéria falta, confira se ela não está aí. É uma ESTIMATIVA: ' +
-        'confirme no SIGAA o que for decisivo. ' + LE_GRAVADO,
+        'confirme no SIGAA o que for decisivo. Se a pessoa CURSA matérias agora, as que dependem delas aparecem bloqueadas até o SIGAA fechá-las: PERGUNTE se ela já sabe ou espera ser aprovada nelas e, se sim, chame de novo com `assumirAprovadas` (a resposta marca o que só vale por isso com `dependeDeSimulacao`). ' + LE_GRAVADO,
       inputSchema: {
         foco: z.enum(FOCOS).optional().describe('Lista de componentes a trazer além do resumo. Sem ele, só o resumo.'),
         assumirAprovadas: z

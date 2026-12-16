@@ -38,6 +38,7 @@ const progresso = {
   electives: [],
   complementary: [],
   hours: { required: { remaining: 0 }, elective: { remaining: 0 }, complementary: { remaining: 0 } },
+  simulation: { assumed: [], ignored: [] },
 } as unknown as Progress;
 
 const montar = (o: { oferta?: TurmasOfertadas; progress?: Progress | Error } = {}) =>

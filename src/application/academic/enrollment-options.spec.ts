@@ -17,6 +17,7 @@ const progresso = {
   electives: [],
   complementary: [],
   hours: { required: { remaining: 600 }, elective: { remaining: 240 }, complementary: { remaining: 60 } },
+  simulation: { assumed: [], ignored: [] },
 } as unknown as Progress;
 
 const montar = (o: { oferta?: TurmasOfertadas; progress?: Progress | Error; alvo?: string | null }) => {
@@ -32,6 +33,27 @@ const montar = (o: { oferta?: TurmasOfertadas; progress?: Progress | Error; alvo
   return { servico: new OpcoesDeMatriculaService(consulta, leitor, semestre), periodos };
 };
 const quem = { userId: 'u1' };
+
+describe('OpcoesDeMatriculaService: bloqueio por matéria em curso', () => {
+  const comp = (code: string, state: string, extra = {}) => ({ code, name: code, hours: 60, nature: 'REQUIRED', term: 4, state, via: [], missingPrerequisites: [], prerequisiteUnverifiable: false, late: false, toRedo: false, ...extra });
+  const prog = (assumed: string[] = []) =>
+    ({ ...progresso, required: [comp('ENGC31', 'ENROLLED'), comp('ENGC32', 'BLOCKED', { missingPrerequisites: ['ENGC31'] }), comp('ENGC40', 'BLOCKED', { missingPrerequisites: ['ENGC99'] })], simulation: { assumed, ignored: [] } }) as unknown as Progress;
+  const ofertaDois = (): TurmasOfertadas => ({ total: 2, truncado: false, componentes: [{ codigo: 'ENGC32', nome: 'A', turmas: [turma] }, { codigo: 'ENGC40', nome: 'B', turmas: [turma] }] });
+
+  it('sem simulação, avisa que ENGC32 só está bloqueada por matéria em curso e manda perguntar à pessoa', async () => {
+    const { servico } = montar({ oferta: ofertaDois(), progress: prog() });
+    const r = await servico.opcoes(quem);
+    const aviso = r.avisos.find((a) => a.includes('CURSA AGORA'));
+    expect(aviso).toContain('ENGC32 depende(m) de ENGC31');
+    expect(aviso).not.toContain('ENGC40'); // bloqueada por outra coisa, não pela matéria em curso
+    expect(aviso).toContain('PERGUNTE');
+  });
+
+  it('com simulação pedida, não repete o aviso de pergunta', async () => {
+    const { servico } = montar({ oferta: ofertaDois(), progress: prog(['ENGC31']) });
+    expect((await servico.opcoes(quem, undefined, undefined, ['ENGC31'])).avisos.some((a) => a.includes('CURSA AGORA'))).toBe(false);
+  });
+});
 
 describe('OpcoesDeMatriculaService: simulação', () => {
   it('repassa o que assumir ao progresso, marca as opções simuladas e explica no aviso e em `simulacao`', async () => {

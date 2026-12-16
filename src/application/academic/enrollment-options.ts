@@ -55,6 +55,7 @@ export class OpcoesDeMatriculaService {
 
     const classificadas = classificarOfertas(oferta.componentes, progress);
     const simulacao = assumir.length > 0 && progress ? avisoDeSimulacao(progress.simulation, avisos) : undefined;
+    if (progress) avisoDeBloqueioPorEmCurso(progress, classificadas.indisponiveis.filter((i) => i.motivo === 'bloqueada'), avisos);
     return {
       ...(simulacao ? { simulacao } : {}),
       ...(natureza ? filtrarPorNatureza(classificadas, natureza) : classificadas),
@@ -66,6 +67,25 @@ export class OpcoesDeMatriculaService {
       avisos,
     };
   }
+}
+
+/**
+ * Sem simulação: se há disciplina bloqueada SÓ porque falta matéria que a pessoa cursa agora, avisa o agente para perguntar se ela
+ * espera (ou já sabe que tem) aprovação e chamar de novo com `assumirAprovadas`. Não faz nada quando já há simulação pedida.
+ */
+export function avisoDeBloqueioPorEmCurso(progress: Progress, bloqueadas: readonly { codigo: string; faltam: string[] }[], avisos: string[]): void {
+  if (progress.simulation.assumed.length > 0 || progress.simulation.ignored.length > 0) return;
+  const emCurso = new Set([...progress.required, ...progress.electives, ...progress.complementary].filter((c) => c.state === 'ENROLLED').map((c) => c.code));
+  const porMateria = new Map<string, string[]>();
+  for (const b of bloqueadas) {
+    for (const f of b.faltam.filter((x) => emCurso.has(x))) porMateria.set(f, [...(porMateria.get(f) ?? []), b.codigo]);
+  }
+  if (porMateria.size === 0) return;
+  const lista = [...porMateria].map(([f, deps]) => `${deps.join(', ')} depende(m) de ${f}`).join('; ');
+  avisos.push(
+    `Bloqueadas porque dependem de matéria que a pessoa CURSA AGORA: ${lista}. O SIGAA só as libera depois que a matéria for fechada. ` +
+      'PERGUNTE à pessoa se já sabe que foi (ou espera ser) aprovada nelas e, se sim, chame de novo com `assumirAprovadas`; não assuma por conta própria.',
+  );
 }
 
 /** Texto do que a simulação fez (ou não pôde fazer); devolve o resumo para o campo `simulacao`. */
