@@ -362,6 +362,8 @@ O corpo é o contrato fiel ao PDF, sem a conferência interna: `{ contractVersio
 
 `GET /me/calendar?from=AAAA-MM-DD&to=AAAA-MM-DD` → 200 `MeCalendarResponse` (`no-store`, sessão normal). Compila tudo pronto para desenhar; o web **não** monta isso a partir de várias rotas. `from` e `to` (inclusivos, dias de Salvador, America/Bahia): ausentes, inválidos, invertidos ou com mais de **62 dias** = 400 `invalid_request`.
 
+**Agenda do SIGAA salva.** Aulas, provas e prazos vêm da última leitura do SIGAA guardada (cifrada, uma por pessoa), então a rota responde na hora. Se essa leitura tem mais de 1 hora, o servidor relê o SIGAA em segundo plano (com a chave da sessão de quem abriu) e grava para a próxima abertura; a releitura que falha ou vem incompleta não troca a cópia. Sem cópia (primeira vez), lê ao vivo e grava. Quando a agenda vem da cópia, `sources[].readAt` (ISO) diz de quando é a leitura do SIGAA, e a resposta não entra no cache de 3 min da rota.
+
 ```
 { from, to, term: "2026.2" | null,
   days: [{ date, nonTeaching: { name } | null, items: Item[] }],     // só dias com algo, em ordem

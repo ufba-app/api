@@ -60,7 +60,7 @@ O contrato da API do web é Zod (`application/web/contract.ts`): o mesmo schema 
 
 ### 2.2 Leitura ao vivo
 
-Cada consulta vai à fonte na hora, em nome da pessoa, e devolve o que veio. **Nada do conteúdo das fontes é copiado** hoje. A sincronização e a detecção de mudança por hash (`domain/sync`) foram removidas com a leitura ao vivo.
+Cada consulta vai à fonte na hora, em nome da pessoa, e devolve o que veio. **Quase nada do conteúdo das fontes é copiado** hoje (exceções: o SIASB, e a agenda do SIGAA do calendário do Painel, guardada cifrada em `sigaa_agenda_snapshots`: a rota responde com a cópia e relê o SIGAA em segundo plano quando a pessoa abre, se a cópia tem mais de 1 hora). A sincronização e a detecção de mudança por hash (`domain/sync`) foram removidas com a leitura ao vivo.
 
 Decidido para o MVP (12/11): o **perfil base do aluno** (matrícula, curso, nome, vindos do SIGAA) passa a ser copiado para o banco. Só entram campos que o aluno não edita no SIGAA, nunca o e-mail. É por isso que o vínculo da conta com a fonte é fixo (§2.4).
 

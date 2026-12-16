@@ -730,7 +730,14 @@ export const MeCalendarResponse = z.object({
     }),
   ),
   /** Uma entrada por fonte consultada (sigaa se conectado; siasb se conectado e com acesso); falha parcial não derruba a rota. */
-  sources: z.array(z.object({ source: CalendarSource, status: z.enum(["ok", "failed", "reconnect_required"]) })),
+  sources: z.array(
+    z.object({
+      source: CalendarSource,
+      status: z.enum(["ok", "failed", "reconnect_required"]),
+      /** De quando é a leitura do SIGAA mostrada (só quando a agenda vem da cópia guardada). */
+      readAt: z.string().optional(),
+    }),
+  ),
 });
 
 /**

@@ -1,0 +1,17 @@
+// Última leitura da agenda do SIGAA (turmas com horário e prazos) de cada pessoa, para o calendário do Painel abrir na hora:
+// a rota responde com esta cópia e relê o SIGAA em segundo plano (só quando a pessoa abre, com a chave da sessão dela). UMA linha por
+// pessoa. O conteúdo é pessoal, por isso fica CIFRADO (AES-256-GCM, `SECRETS_KEY`, amarrado ao userId). Some com a conta (cascata).
+model SigaaAgendaSnapshot {
+  userId String @id @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // AgendaSigaa em JSON, cifrado
+  ciphertext String
+  iv         String
+  authTag    String @map("auth_tag")
+
+  // Quando o SIGAA foi lido (não quando a linha foi gravada)
+  readAt DateTime @map("read_at")
+
+  @@map("sigaa_agenda_snapshots")
+}

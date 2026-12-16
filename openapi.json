@@ -7615,6 +7615,9 @@
                               "failed",
                               "reconnect_required"
                             ]
+                          },
+                          "readAt": {
+                            "type": "string"
                           }
                         },
                         "required": [

@@ -2,7 +2,7 @@ import type { PublishedCalendarView } from '../calendar/published-calendar';
 import type { ClassSchedule } from '../../domain/academic/class-schedule';
 import { parseSchedule } from '../../domain/academic/class-schedule';
 import { FonteNaoConectadaError } from '../live/consulta.service';
-import type { PrazoVivo } from '../ports/live-source';
+import type { AgendaSigaa, PrazoVivo } from '../ports/live-source';
 import { MeCalendar, bahiaIso, classifySigaaDeadline, type MeCalendarDeps, type SigaaState } from './me-calendar.service';
 
 const Q = { userId: 'u1' };
@@ -390,4 +390,111 @@ describe('classifySigaaDeadline', () => {
     ['Prova de projeto', 'exam'], // "prova" vence
     ['Teste do relatório', 'exam'],
   ])('%s → %s', (titulo, kind) => expect(classifySigaaDeadline(titulo)).toBe(kind));
+});
+
+describe('MeCalendar: agenda do SIGAA salva no banco', () => {
+  const HORA = 3_600_000;
+  const agendaDe = (nome: string): AgendaSigaa => ({ turmas: [turma(nome, '35T45')], prazos: [], prazosCompletos: true });
+
+  function comCopia(opts: { saved?: { nome: string; readAt: Date }; lerLogo?: boolean; falha?: boolean; incompleta?: boolean } = {}) {
+    const puts: Array<{ userId: string; nomes: string[]; readAt: Date }> = [];
+    let salvo = opts.saved ? { agenda: agendaDe(opts.saved.nome), readAt: opts.saved.readAt } : null;
+    let liberar: () => void = () => undefined;
+    const trava = new Promise<void>((r) => (liberar = r));
+    const calls = { sigaa: 0 };
+    const deps: MeCalendarDeps = {
+      calendars: { all: async () => [cal('2026.2', '2026-08-19', '2026-12-19')] },
+      sigaa: {
+        agenda: async () => {
+          calls.sigaa++;
+          if (!opts.lerLogo) await trava;
+          if (opts.falha) throw new Error('sigaa fora');
+          return { ...agendaDe('NOVA'), prazosCompletos: !opts.incompleta };
+        },
+      },
+      siasb: { status: async () => ({ offered: false, status: 'disconnected' as const }), agenda: async () => ({ stale: false, items: [] }) },
+      agendas: {
+        get: async () => salvo,
+        put: async (userId, agenda, readAt) => {
+          puts.push({ userId, nomes: agenda.turmas.map((t) => t.name), readAt });
+          salvo = { agenda, readAt };
+        },
+      },
+      now: () => NOW,
+    };
+    return { svc: new MeCalendar(deps), puts, calls, liberar, saved: () => salvo };
+  }
+  const titulos = async (svc: MeCalendar) => (await get(svc, '2026-11-16', '2026-11-22')).days.flatMap((d) => d.items.map((i) => i.title));
+  const tick = () => new Promise((r) => setImmediate(r));
+
+  it('com cópia salva responde NA HORA com ela, sem esperar o SIGAA', async () => {
+    const t = comCopia({ saved: { nome: 'ANTIGA', readAt: new Date(NOW.getTime() - 2 * HORA) } });
+    // a leitura ao vivo está travada: se a rota esperasse por ela, este await nunca voltaria
+    expect(new Set(await titulos(t.svc))).toEqual(new Set(['ANTIGA']));
+    t.liberar();
+  });
+
+  it('cópia com mais de 1 hora: relê em segundo plano e grava o resultado novo (aparece na próxima abertura)', async () => {
+    const t = comCopia({ saved: { nome: 'ANTIGA', readAt: new Date(NOW.getTime() - 2 * HORA) } });
+    await titulos(t.svc);
+    expect(t.calls.sigaa).toBe(1);
+    t.liberar();
+    await tick();
+    await tick();
+    expect(t.puts).toEqual([{ userId: 'u1', nomes: ['NOVA'], readAt: NOW }]);
+    expect(new Set(await titulos(t.svc))).toEqual(new Set(['NOVA']));
+  });
+
+  it('cópia com menos de 1 hora: não relê', async () => {
+    const t = comCopia({ saved: { nome: 'ANTIGA', readAt: new Date(NOW.getTime() - 30 * 60_000) }, lerLogo: true });
+    await titulos(t.svc);
+    await tick();
+    expect(t.calls.sigaa).toBe(0);
+  });
+
+  it('duas aberturas seguidas com cópia velha: uma releitura só', async () => {
+    const t = comCopia({ saved: { nome: 'ANTIGA', readAt: new Date(NOW.getTime() - 2 * HORA) } });
+    await Promise.all([get(t.svc, '2026-11-16', '2026-11-22'), get(t.svc, '2026-11-23', '2026-11-29')]);
+    expect(t.calls.sigaa).toBe(1);
+    t.liberar();
+  });
+
+  it('releitura em segundo plano que falha: a cópia fica, a resposta é normal e nada estoura', async () => {
+    const t = comCopia({ saved: { nome: 'ANTIGA', readAt: new Date(NOW.getTime() - 2 * HORA) }, lerLogo: true, falha: true });
+    const r = await get(t.svc, '2026-11-16', '2026-11-22');
+    await tick();
+    await tick();
+    expect(r.sources).toEqual([{ source: 'sigaa', status: 'ok', readAt: new Date(NOW.getTime() - 2 * HORA).toISOString() }]);
+    expect(t.puts).toEqual([]);
+    expect(t.saved()?.agenda.turmas[0]?.name).toBe('ANTIGA');
+  });
+
+  it('releitura incompleta (prazos pararam no meio) não sobrescreve a cópia', async () => {
+    const t = comCopia({ saved: { nome: 'ANTIGA', readAt: new Date(NOW.getTime() - 2 * HORA) }, lerLogo: true, incompleta: true });
+    await get(t.svc, '2026-11-16', '2026-11-22');
+    await tick();
+    await tick();
+    expect(t.puts).toEqual([]);
+  });
+
+  it('sem cópia: lê ao vivo (espera), responde e grava para a próxima abertura', async () => {
+    const t = comCopia({ lerLogo: true });
+    expect(new Set(await titulos(t.svc))).toEqual(new Set(['NOVA']));
+    expect(t.puts).toEqual([{ userId: 'u1', nomes: ['NOVA'], readAt: NOW }]);
+  });
+
+  it('a resposta diz de quando é a leitura (readAt), na fonte sigaa', async () => {
+    const lida = new Date(NOW.getTime() - 20 * 60_000);
+    const t = comCopia({ saved: { nome: 'ANTIGA', readAt: lida } });
+    const r = await get(t.svc, '2026-11-16', '2026-11-22');
+    expect(r.sources).toEqual([{ source: 'sigaa', status: 'ok', readAt: lida.toISOString() }]);
+  });
+
+  it('resposta vinda da cópia não entra no cache de 3 min da rota (a próxima abertura já enxerga a leitura nova)', async () => {
+    const t = comCopia({ saved: { nome: 'ANTIGA', readAt: new Date(NOW.getTime() - 2 * HORA) }, lerLogo: true });
+    await get(t.svc, '2026-11-16', '2026-11-22');
+    await tick();
+    await tick();
+    expect(new Set(await titulos(t.svc))).toEqual(new Set(['NOVA']));
+  });
 });
