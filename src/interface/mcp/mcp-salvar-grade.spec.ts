@@ -104,3 +104,40 @@ describe('salvar_grade: limite da descrição no esquema da ferramenta', () => {
     expect(r.isError).toBe(true);
   });
 });
+
+describe('consultar_turmas com várias disciplinas (uma navegação do SIGAA)', () => {
+  const t = (turmaId: string, turma: string) => ({ turmaId, turma, periodo: '2027.1', docentes: [], tipo: 'REGULAR', modalidade: 'Presencial', situacao: 'ABERTA', local: 'ENG', vagas: null, horario: null });
+  const busca = (codigo: string, ...turmas: ReturnType<typeof t>[]) => ({ total: turmas.length, truncado: false, componentes: turmas.length ? [{ codigo, nome: `Nome ${codigo}`, turmas }] : [] });
+
+  function com(buscas: ReturnType<typeof busca>[]) {
+    const lote = jest.fn(async (_q: unknown, _c: unknown, fs: unknown[]) => fs.map((_, n) => buscas[n]));
+    const unica = jest.fn();
+    const impl = new McpUseCasesImpl({ consultarTurmasEmLote: lote, consultarTurmas: unica } as unknown as ConsultaService, {} as DownloadLinks, {} as EntregaService);
+    return { impl, lote, unica };
+  }
+
+  it('uma chamada em lote, com o filtro da disciplina em cada busca e os demais filtros repetidos; o resultado vem junto', async () => {
+    const { impl, lote, unica } = com([busca('MATA63', t('1', '01'), t('2', '02')), busca('ENGG55', t('3', '01')), busca('XXXX00')]);
+    const r = (await impl.consultarTurmas(p, { periodo: '2027.1', geral: true, disciplinas: ['MATA63', 'ENGG55', 'XXXX00'] })) as { turmas: { total: number; truncado: boolean; componentes: { codigo: string; turmas: unknown[] }[] } };
+    expect(unica).not.toHaveBeenCalled();
+    expect(lote).toHaveBeenCalledWith(expect.anything(), undefined, [
+      { periodo: '2027.1', geral: true, disciplina: 'MATA63' },
+      { periodo: '2027.1', geral: true, disciplina: 'ENGG55' },
+      { periodo: '2027.1', geral: true, disciplina: 'XXXX00' },
+    ]);
+    expect(r.turmas.total).toBe(3);
+    expect(r.turmas.componentes.map((c) => [c.codigo, c.turmas.length])).toEqual([['MATA63', 2], ['ENGG55', 1]]);
+  });
+
+  it('sem `disciplinas`, segue a busca única de sempre; turma repetida entre buscas conta uma vez', async () => {
+    const a = com([]);
+    a.unica.mockResolvedValue(busca('MATA63', t('1', '01')));
+    await a.impl.consultarTurmas(p, { disciplina: 'MATA63' });
+    expect(a.unica).toHaveBeenCalledTimes(1);
+    expect(a.lote).not.toHaveBeenCalled();
+
+    const b = com([busca('MATA63', t('1', '01')), busca('MATA63', t('1', '01'), t('2', '02'))]);
+    const r = (await b.impl.consultarTurmas(p, { disciplina: 'MATA63', disciplinas: ['MATA64'] })) as { turmas: { total: number } };
+    expect(r.turmas.total).toBe(2);
+  });
+});

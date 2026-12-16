@@ -9,6 +9,7 @@ import { DownloadLinks } from '../../application/live/download-links';
 import { EntregaService } from '../../application/live/entrega.service';
 import { GmailService } from '../../application/gmail/gmail.service';
 import type { ArquivoParaEnvio } from '../../application/ports/live-source';
+import type { TurmaOfertada, TurmasOfertadas } from '../../application/ports/offered-classes';
 import { isWebChatClient } from '../../application/memory/connect-guide';
 import type { Provider } from '../../application/ports/source-gateway';
 import type {
@@ -57,6 +58,24 @@ export function normalizarNome(nome: string): string {
     .split(' ')
     .map((p, i) => (i > 0 && PARTICULAS.has(p) ? p : p.charAt(0).toLocaleUpperCase('pt-BR') + p.slice(1)))
     .join(' ');
+}
+
+/** Junta os resultados de várias buscas numa resposta só: sem turma repetida, `total` pelo que sobrou, `truncado` se alguma cortou. */
+function juntarBuscas(buscas: TurmasOfertadas[]): TurmasOfertadas {
+  const componentes = new Map<string, { codigo: string; nome: string; turmas: TurmaOfertada[] }>();
+  const vistas = new Set<string>();
+  for (const b of buscas) {
+    for (const c of b.componentes) {
+      const atual = componentes.get(c.codigo) ?? { codigo: c.codigo, nome: c.nome, turmas: [] };
+      for (const t of c.turmas) {
+        if (vistas.has(t.turmaId)) continue;
+        vistas.add(t.turmaId);
+        atual.turmas.push(t);
+      }
+      componentes.set(c.codigo, atual);
+    }
+  }
+  return { total: vistas.size, truncado: buscas.some((b) => b.truncado), componentes: [...componentes.values()].filter((c) => c.turmas.length > 0) };
 }
 
 /** `turmas` (com o código da disciplina) e `turmaIds` (só ids) viram a lista de ids e o mapa id -> código. */
@@ -319,7 +338,13 @@ export class McpUseCasesImpl implements McpUseCases {
   }
 
   async consultarTurmas(p: McpPrincipal, i: ConsultarTurmasInput) {
-    const { conta, ...filtro } = i;
+    const { conta, disciplinas, ...filtro } = i;
+    if (disciplinas && disciplinas.length > 0) {
+      // Uma busca por disciplina, todas na mesma navegação (portal e menu uma vez). O filtro `disciplina` avulso, se veio, entra na lista.
+      const codigos = [...new Set([...(filtro.disciplina ? [filtro.disciplina] : []), ...disciplinas].map((d) => d.trim()).filter((d) => d !== ''))];
+      const buscas = await this.consulta.consultarTurmasEmLote(quem(p), conta, codigos.map((disciplina) => ({ ...filtro, disciplina })));
+      return { turmas: juntarBuscas(buscas) };
+    }
     return { turmas: await this.consulta.consultarTurmas(quem(p), conta, filtro) };
   }
 

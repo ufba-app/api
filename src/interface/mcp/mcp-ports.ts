@@ -118,6 +118,8 @@ export interface Alvo {
 /** Filtros da consulta de turmas ofertadas (SIGAA). Todos opcionais. */
 export interface ConsultarTurmasInput extends FiltroTurmas {
   conta?: string;
+  /** Várias disciplinas (códigos) numa chamada só: uma busca por disciplina na MESMA navegação do SIGAA (2 + N requisições). */
+  disciplinas?: string[];
 }
 
 /** As turmas escolhidas (`turmaId` de `consultar_turmas` ou `opcoes_de_matricula`); o semestre é o da matrícula e o curso é o da pessoa. */

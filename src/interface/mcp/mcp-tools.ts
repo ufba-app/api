@@ -265,6 +265,11 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
         geral: z.boolean().optional().describe('true = busca geral, em todos os cursos. Padrão: o curso da pessoa.'),
         unidade: z.string().optional().describe('Nome ou parte do nome da unidade/departamento.'),
         disciplina: z.string().optional().describe('Código (ENGC32) ou parte do nome da disciplina.'),
+        disciplinas: z
+          .array(z.string())
+          .max(8)
+          .optional()
+          .describe('VÁRIOS códigos de disciplina numa chamada só (ex.: ["MATA63", "ENGG55"]): uma busca por disciplina na MESMA navegação do SIGAA, bem mais barato que uma chamada por disciplina. Os demais filtros valem para todas.'),
         docente: z.string().optional().describe('Nome ou parte do nome do docente.'),
         horario: z
           .string()
