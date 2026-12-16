@@ -316,6 +316,20 @@ describe('SigaaLive', () => {
       expect(r.componentes[3].turmas[0]).toMatchObject({ turmaId: '398772', horario: { codigo: '24N12' } });
     });
 
+    it('em lote: portal e menu uma vez e um POST por busca (2 + N, não 3 por busca), na ordem dos filtros', async () => {
+      // A página da busca traz o formulário de volta junto do resultado (como no SIGAA): a busca seguinte parte dela.
+      const formulario = fixtureTurmas('busca-formulario.html');
+      const pagina = formulario.replace('</form>', `${fixtureTurmas('busca-resultado.html')}</form>`);
+      const { live, reqs, posts } = montar({ get: { [PORTAL]: fixtureTurmas('portal-menu.html') }, postback: (path) => (path === PORTAL ? formulario : pagina) });
+      const r = await live.consultarTurmasEmLote(ctx, [{ periodo: '2027.1' }, { periodo: '2027.1', disciplina: 'ENGC32', geral: true }]);
+      expect(reqs).toEqual([`GET ${PORTAL}`, `POST ${PORTAL}`, `POST ${BUSCA_TURMA}`, `POST ${BUSCA_TURMA}`]);
+      expect(r).toHaveLength(2);
+      expect(r[0].total).toBe(6);
+      expect(posts[1].fields).toMatchObject({ 'form:checkCurso': 'on' });
+      expect(posts[2].fields).toMatchObject({ 'form:checkCodigo': 'on', 'form:inputCodDisciplina': 'ENGC32' });
+      expect(posts[2].fields['form:checkCurso']).toBeUndefined();
+    });
+
     it('unidade ambígua: erro com os candidatos e sem a requisição de busca', async () => {
       const { live, reqs } = montarBusca();
       await expect(live.consultarTurmas(ctx, { unidade: 'computacao' })).rejects.toMatchObject({

@@ -229,6 +229,12 @@ export interface LiveSource {
   frequencia?(ctx: SourceContext): Promise<FrequenciaViva[]>;
   /** Turmas ofertadas (busca "Consultar Turma" do portal): 3 requisições (portal, menu, busca). Hoje só o SIGAA. */
   consultarTurmas?(ctx: SourceContext, filtro: FiltroTurmas): Promise<TurmasOfertadas>;
+  /**
+   * VÁRIAS buscas de turmas na mesma navegação: portal e menu uma vez só, e cada busca parte do formulário que a página da busca
+   * anterior devolveu (2 + N requisições, em vez de 3 por busca). Nada é guardado entre chamadas: o reaproveitamento vale só dentro dela.
+   * A resposta segue a ordem dos filtros. Hoje só o SIGAA.
+   */
+  consultarTurmasEmLote?(ctx: SourceContext, filtros: readonly FiltroTurmas[]): Promise<TurmasOfertadas[]>;
   /** Histórico de oferta de UMA disciplina nos 4 últimos semestres (até o seguinte ao atual): 2 + 4 requisições. Hoje só o SIGAA. */
   historicoOfertas?(ctx: SourceContext, input: { disciplina: string; ate?: string }): Promise<HistoricoOfertas>;
   /** Painel de UMA turma ofertada (`turmaId` de `consultarTurmas`): 1 requisição. Hoje só o SIGAA. */

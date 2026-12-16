@@ -118,12 +118,17 @@ export interface Alvo {
 /** Filtros da consulta de turmas ofertadas (SIGAA). Todos opcionais. */
 export interface ConsultarTurmasInput extends FiltroTurmas {
   conta?: string;
+  /** Várias disciplinas (códigos) numa chamada só: uma busca por disciplina na MESMA navegação do SIGAA (2 + N requisições). */
+  disciplinas?: string[];
 }
 
 /** As turmas escolhidas (`turmaId` de `consultar_turmas` ou `opcoes_de_matricula`); o semestre é o da matrícula e o curso é o da pessoa. */
 export interface MontarGradeInput {
   conta?: string;
-  turmaIds: string[];
+  /** Cada turma com o código da disciplina: a leitura ao vivo confere no SIGAA, por esse código, que a turma existe. Preferível a `turmaIds`. */
+  turmas?: { disciplina: string; turma?: string; turmaId?: string }[];
+  /** Só os ids (sem o código da disciplina, a conferência é mais fraca). */
+  turmaIds?: string[];
   /** Matérias que a pessoa cursa agora e que devem valer como aprovadas (simulação). */
   assumirAprovadas?: string[];
 }
@@ -137,10 +142,11 @@ export interface OpcoesDeMatriculaInput {
   assumirAprovadas?: string[];
 }
 
-/** Disciplina pelo CÓDIGO. A janela é fixa: os 4 últimos semestres, até o seguinte ao atual. */
 export interface SalvarGradeInput {
   conta?: string;
-  turmaIds: string[];
+  /** Cada turma com o código da disciplina (conferido no SIGAA ao vivo). Preferível a `turmaIds`. */
+  turmas?: { disciplina: string; turma?: string; turmaId?: string }[];
+  turmaIds?: string[];
   /** Texto curto (até 40 caracteres) que identifica a grade ("Manhãs livres"). */
   descricao: string;
   /** Mesma simulação de `montar_grade`: a grade pode depender de aprovação em matéria em curso. */
@@ -149,6 +155,7 @@ export interface SalvarGradeInput {
   letra?: string;
 }
 
+/** Disciplina pelo CÓDIGO. A janela é fixa: os 4 últimos semestres, até o seguinte ao atual. */
 export interface HistoricoOfertasInput {
   conta?: string;
   disciplina: string;

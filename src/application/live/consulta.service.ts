@@ -255,6 +255,15 @@ export class ConsultaService {
     return this.com(quem, 'SIGAA', conta, (s, ctx) => s.consultarTurmas!(ctx, filtro));
   }
 
+  /** Várias buscas de turmas numa só navegação do SIGAA (2 + N requisições). Só o SIGAA tem (fonte fixa). */
+  async consultarTurmasEmLote(quem: Quem, conta: string | undefined, filtros: readonly FiltroTurmas[]): Promise<TurmasOfertadas[]> {
+    const source = this.sources.get('SIGAA');
+    if (source && !source.consultarTurmasEmLote) {
+      throw new FonteSemLeituraError('SIGAA: consulta de turmas não disponível nesta fonte');
+    }
+    return this.com(quem, 'SIGAA', conta, (s, ctx) => s.consultarTurmasEmLote!(ctx, filtros));
+  }
+
   /** Histórico de oferta de UMA disciplina nos últimos semestres. Só o SIGAA tem (fonte fixa). */
   async historicoOfertas(quem: Quem, conta: string | undefined, input: { disciplina: string; ate?: string }): Promise<HistoricoOfertas> {
     const source = this.sources.get('SIGAA');

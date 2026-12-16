@@ -9,6 +9,7 @@ import { DownloadLinks } from '../../application/live/download-links';
 import { EntregaService } from '../../application/live/entrega.service';
 import { GmailService } from '../../application/gmail/gmail.service';
 import type { ArquivoParaEnvio } from '../../application/ports/live-source';
+import type { TurmaOfertada, TurmasOfertadas } from '../../application/ports/offered-classes';
 import { isWebChatClient } from '../../application/memory/connect-guide';
 import type { Provider } from '../../application/ports/source-gateway';
 import type {
@@ -57,6 +58,39 @@ export function normalizarNome(nome: string): string {
     .split(' ')
     .map((p, i) => (i > 0 && PARTICULAS.has(p) ? p : p.charAt(0).toLocaleUpperCase('pt-BR') + p.slice(1)))
     .join(' ');
+}
+
+/** Junta os resultados de várias buscas numa resposta só: sem turma repetida, `total` pelo que sobrou, `truncado` se alguma cortou. */
+function juntarBuscas(buscas: TurmasOfertadas[]): TurmasOfertadas {
+  const componentes = new Map<string, { codigo: string; nome: string; turmas: TurmaOfertada[] }>();
+  const vistas = new Set<string>();
+  for (const b of buscas) {
+    for (const c of b.componentes) {
+      const atual = componentes.get(c.codigo) ?? { codigo: c.codigo, nome: c.nome, turmas: [] };
+      for (const t of c.turmas) {
+        if (vistas.has(t.turmaId)) continue;
+        vistas.add(t.turmaId);
+        atual.turmas.push(t);
+      }
+      componentes.set(c.codigo, atual);
+    }
+  }
+  return { total: vistas.size, truncado: buscas.some((b) => b.truncado), componentes: [...componentes.values()].filter((c) => c.turmas.length > 0) };
+}
+
+/** `turmas` (com o código da disciplina) e `turmaIds` (só ids) viram a lista de ids e o mapa id -> código. */
+function turmasDaEntrada(i: { turmas?: { disciplina: string; turma?: string; turmaId?: string }[]; turmaIds?: string[] }): {
+  ids: string[];
+  disciplinas: Map<string, string>;
+  porNumero: { disciplina: string; turma: string }[];
+} {
+  const turmas = i.turmas ?? [];
+  for (const t of turmas) if (!t.turmaId && !t.turma) throw new Error(`A turma de ${t.disciplina} precisa de \`turma\` (o número, ex.: "01") ou \`turmaId\`.`);
+  const disciplinas = new Map(turmas.flatMap((t) => (t.turmaId ? [[t.turmaId, t.disciplina] as const] : [])));
+  const ids = [...new Set([...turmas.flatMap((t) => (t.turmaId ? [t.turmaId] : [])), ...(i.turmaIds ?? [])])];
+  const porNumero = turmas.flatMap((t) => (!t.turmaId && t.turma ? [{ disciplina: t.disciplina, turma: t.turma }] : []));
+  if (ids.length + porNumero.length === 0) throw new Error('Informe `turmas` (disciplina e número da turma) ou `turmaIds`.');
+  return { ids, disciplinas, porNumero };
 }
 
 const DIAS: Record<number, string> = { 1: 'domingo', 2: 'segunda', 3: 'terça', 4: 'quarta', 5: 'quinta', 6: 'sexta', 7: 'sábado' };
@@ -304,18 +338,26 @@ export class McpUseCasesImpl implements McpUseCases {
   }
 
   async consultarTurmas(p: McpPrincipal, i: ConsultarTurmasInput) {
-    const { conta, ...filtro } = i;
+    const { conta, disciplinas, ...filtro } = i;
+    if (disciplinas && disciplinas.length > 0) {
+      // Uma busca por disciplina, todas na mesma navegação (portal e menu uma vez). O filtro `disciplina` avulso, se veio, entra na lista.
+      const codigos = [...new Set([...(filtro.disciplina ? [filtro.disciplina] : []), ...disciplinas].map((d) => d.trim()).filter((d) => d !== ''))];
+      const buscas = await this.consulta.consultarTurmasEmLote(quem(p), conta, codigos.map((disciplina) => ({ ...filtro, disciplina })));
+      return { turmas: juntarBuscas(buscas) };
+    }
     return { turmas: await this.consulta.consultarTurmas(quem(p), conta, filtro) };
   }
 
   async montarGrade(p: McpPrincipal, i: MontarGradeInput) {
     if (!this.grade) throw new Error('A montagem de grade não está disponível neste servidor.');
-    return { grade: await this.grade.montar(quem(p), i.conta, i.turmaIds, i.assumirAprovadas) };
+    const { ids, disciplinas, porNumero } = turmasDaEntrada(i);
+    return { grade: await this.grade.montar(quem(p), i.conta, ids, i.assumirAprovadas, disciplinas, porNumero) };
   }
 
   async salvarGrade(p: McpPrincipal, i: SalvarGradeInput) {
     if (!this.grade || !this.grades) throw new Error('As grades salvas não estão disponíveis neste servidor.');
-    const g = await this.grade.montar(quem(p), i.conta, i.turmaIds, i.assumirAprovadas);
+    const entrada = turmasDaEntrada(i);
+    const g = await this.grade.montar(quem(p), i.conta, entrada.ids, i.assumirAprovadas, entrada.disciplinas, entrada.porNumero);
     const recusa = (m: string) => new GradeInvalidaError('grade_invalida', m);
     if (!g.ofertaPublicada || !g.periodo) throw recusa('Ainda não há oferta de turmas publicada para o semestre da matrícula: não há o que salvar.');
     if (g.naoEncontradas.length) throw recusa(`Estas turmas não estão na oferta do semestre: ${g.naoEncontradas.join(', ')}. Confira os \`turmaId\` e tente de novo.`);

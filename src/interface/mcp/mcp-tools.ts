@@ -265,6 +265,11 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
         geral: z.boolean().optional().describe('true = busca geral, em todos os cursos. Padrão: o curso da pessoa.'),
         unidade: z.string().optional().describe('Nome ou parte do nome da unidade/departamento.'),
         disciplina: z.string().optional().describe('Código (ENGC32) ou parte do nome da disciplina.'),
+        disciplinas: z
+          .array(z.string())
+          .max(8)
+          .optional()
+          .describe('VÁRIOS códigos de disciplina numa chamada só (ex.: ["MATA63", "ENGG55"]): uma busca por disciplina na MESMA navegação do SIGAA, bem mais barato que uma chamada por disciplina. Os demais filtros valem para todas.'),
         docente: z.string().optional().describe('Nome ou parte do nome do docente.'),
         horario: z
           .string()
@@ -289,7 +294,7 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
       annotations: { title: 'Montar grade de horário', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
       description:
         'Monta a GRADE de horário do semestre da matrícula (calendário acadêmico; sem parâmetro de período) a partir das turmas que ' +
-        'a pessoa escolheu: `turmaIds` (do `turmaId` de `consultar_turmas` ou `opcoes_de_matricula`, até 12). Confere os CHOQUES de ' +
+        'a pessoa escolheu: `turmas` (cada uma com o código da `disciplina` e o número da `turma`, ex.: MATA63 turma 01, ou o `turmaId`; até 12; o SIGAA é consultado ao vivo por esse código para conferir que a turma existe). Confere os CHOQUES de ' +
         'horário (`conflitos`, cada um com disciplinas, dia e hora; `semConflitos`), lista a semana em `aulas` (dia 1 domingo ... 7 ' +
         'sábado, ordenadas, prontas para desenhar um calendário), soma a `cargaTotal` quando todas são conhecidas e mostra o que ' +
         'AINDA CABE em `opcoesQueCabem` (só as disciplinas que ela pode cursar, por natureza, com as turmas que não batem) e ' +
@@ -298,7 +303,13 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
         'com `aulas` (por exemplo, como artefato), marcando os choques; se não puder, descreva por dia e hora. Só SIGAA. ' + AO_VIVO,
       inputSchema: {
         conta: CONTA,
-        turmaIds: z.array(z.string()).min(1).max(12).describe('`turmaId` das turmas escolhidas (uma por disciplina).'),
+        turmas: z
+          .array(z.object({ disciplina: z.string().describe('Código da disciplina, ex.: "MATA63".'), turma: z.string().optional().describe('Número da turma DENTRO da disciplina, ex.: "01" (o número se repete entre disciplinas: só vale com o código).'), turmaId: z.string().optional().describe('Alternativa ao `turma`: o `turmaId` de `consultar_turmas`.') }))
+          .min(1)
+          .max(12)
+          .optional()
+          .describe('As turmas das turmas escolhidas (uma por disciplina), CADA UMA com o código da disciplina e o número da turma ("MATA63", "01"): a leitura ao vivo busca no SIGAA por esse código e confere que a turma existe. Use este campo; `turmaId` é opcional.'),
+        turmaIds: z.array(z.string()).max(12).optional().describe('Só os `turmaId` (sem o código da disciplina, a conferência é mais fraca). Prefira `turmas`.'),
         assumirAprovadas: z
           .array(z.string())
           .max(12)
@@ -329,7 +340,13 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
         'públicos da oferta, no banco desta plataforma; não escreve no SIGAA e não matricula. Só SIGAA.',
       inputSchema: {
         conta: CONTA,
-        turmaIds: z.array(z.string()).min(1).max(12).describe('`turmaId` das turmas da grade (uma por disciplina), as mesmas de `montar_grade`.'),
+        turmas: z
+          .array(z.object({ disciplina: z.string().describe('Código da disciplina, ex.: "MATA63".'), turma: z.string().optional().describe('Número da turma DENTRO da disciplina, ex.: "01" (o número se repete entre disciplinas: só vale com o código).'), turmaId: z.string().optional().describe('Alternativa ao `turma`: o `turmaId` de `consultar_turmas`.') }))
+          .min(1)
+          .max(12)
+          .optional()
+          .describe('As turmas das turmas da grade (uma por disciplina), CADA UMA com o código da disciplina e o número da turma ("MATA63", "01"): a leitura ao vivo busca no SIGAA por esse código e confere que a turma existe. Use este campo; `turmaId` é opcional.'),
+        turmaIds: z.array(z.string()).max(12).optional().describe('Só os `turmaId` (sem o código da disciplina, a conferência é mais fraca). Prefira `turmas`.'),
         descricao: z.string().trim().min(1).max(40).describe('Texto curto que identifica a grade, até 40 caracteres.'),
         letra: z.enum(['A', 'B', 'C']).optional().describe('Letra a usar ou sobrescrever. Sem ela, a menor letra livre.'),
         assumirAprovadas: z

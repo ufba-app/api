@@ -3,7 +3,7 @@ import type { Progress } from '../../domain/academic/progress';
 import { aulasDaSemana, conflitosDaEscolha, encaixe, type AulaDaGrade, type Conflito, type TurmaParaGrade } from '../../domain/academic/schedule-grid';
 import type { SemestreDaMatriculaService } from '../calendar/enrollment-term';
 import { ConsultaService, type Quem } from '../live/consulta.service';
-import type { TurmaOfertada, TurmasOfertadas } from '../ports/offered-classes';
+import type { TurmaDetalhe, TurmaOfertada, TurmasOfertadas } from '../ports/offered-classes';
 import { AcademicNotReadyError } from './academic-reader';
 import { avisoDeBloqueioPorEmCurso, avisoDeSimulacao, type LeitorDeProgresso } from './enrollment-options';
 
@@ -81,11 +81,18 @@ export class MontarGradeService {
     private readonly semestre?: SemestreDaMatriculaService,
   ) {}
 
-  async montar(quem: Quem, conta: string | undefined, turmaIds: readonly string[], assumir: readonly string[] = []): Promise<GradeMontada> {
+  async montar(quem: Quem, conta: string | undefined, turmaIds: readonly string[], assumir: readonly string[] = [], disciplinas: ReadonlyMap<string, string> = new Map(), porNumero: readonly { disciplina: string; turma: string }[] = []): Promise<GradeMontada> {
     const ids = [...new Set(turmaIds)].slice(0, MAX_TURMAS_NA_GRADE);
+    const naoResolvidas: string[] = [];
     const alvo = (await this.semestre?.resolver()) ?? undefined;
-    // Busca geral: a grade aceita turmas de qualquer curso, não só a do curso da pessoa.
-    const oferta: TurmasOfertadas = await this.consulta.consultarTurmas(quem, conta, { ...(alvo ? { periodo: alvo } : {}), geral: true });
+    // A oferta é a do curso da pessoa (uma busca com filtro, que o SIGAA atende). Turma de OUTRO curso não aparece nela: é buscada
+    // pelo id logo abaixo. Uma busca geral sem nenhum filtro não serve aqui (o SIGAA devolve vazio, e a grade dizia "sem oferta").
+    // Tudo numa navegação só do SIGAA: a busca do curso e uma busca por disciplina (2 + N requisições, não 3 por busca).
+    const codigos = [...new Set([...ids.flatMap((i) => (disciplinas.has(i) ? [disciplinas.get(i)!.trim().toUpperCase()] : [])), ...porNumero.map((x) => x.disciplina.trim().toUpperCase())])];
+    const [oferta, ...porCodigo] = await this.consulta.consultarTurmasEmLote(quem, conta, [
+      alvo ? { periodo: alvo } : {},
+      ...codigos.map((disciplina) => ({ ...(alvo ? { periodo: alvo } : {}), disciplina, geral: true })),
+    ]);
     const periodo = alvo ?? oferta.componentes[0]?.turmas[0]?.periodo ?? null;
     const avisos: string[] = [];
     if (turmaIds.length > MAX_TURMAS_NA_GRADE) avisos.push(`Só as ${MAX_TURMAS_NA_GRADE} primeiras turmas entraram na grade.`);
@@ -97,6 +104,42 @@ export class MontarGradeService {
 
     const todas = new Map<string, { codigo: string; nome: string; turma: TurmaOfertada }>();
     for (const c of oferta.componentes) for (const t of c.turmas) todas.set(t.turmaId, { codigo: c.codigo, nome: c.nome, turma: t });
+
+    // Cada turma que a pessoa quer na grade é CONFERIDA no SIGAA ao vivo pelo código da disciplina (uma busca por disciplina, com filtro,
+    // em todos os cursos): o id tem que aparecer no resultado e o código tem que bater. É o que valida turma de outro curso.
+    for (const achadas of porCodigo) {
+      for (const c of achadas.componentes) for (const t of c.turmas) todas.set(t.turmaId, { codigo: c.codigo, nome: c.nome, turma: t });
+    }
+
+    // Turma dita por "disciplina + número" (MATA63 turma 01): o número só vale DENTRO da disciplina, então se resolve no resultado da busca dela.
+    const mesmoNumero = (a: string, b: string) => (/^\d+$/.test(a.trim()) && /^\d+$/.test(b.trim()) ? Number(a) === Number(b) : a.trim().toUpperCase() === b.trim().toUpperCase());
+    for (const { disciplina, turma } of porNumero) {
+      const achada = [...todas.entries()].find(([, v]) => v.codigo.toUpperCase() === disciplina.trim().toUpperCase() && mesmoNumero(v.turma.turma, turma));
+      if (achada) {
+        if (!ids.includes(achada[0])) ids.push(achada[0]);
+      } else {
+        naoResolvidas.push(`${disciplina.trim().toUpperCase()} turma ${turma}`);
+      }
+    }
+    if (naoResolvidas.length) avisos.push(`Não achei no SIGAA, no semestre da matrícula: ${naoResolvidas.join(', ')}.`);
+
+    // Ids fora da oferta do curso: o painel da turma (1 requisição por id) diz de que disciplina e semestre ela é. Só entra a do semestre
+    // da matrícula: turma de semestre passado ou futuro continua recusada.
+    for (const id of ids.filter((i) => !todas.has(i))) {
+      const achada = await this.dePainel(quem, conta, id, periodo);
+      if (achada === 'outro_periodo') avisos.push(`A turma ${id} não é de ${periodo}: só entram turmas do semestre da matrícula.`);
+      else if (achada) todas.set(id, achada);
+    }
+
+    // O código informado tem que ser o da turma: id de uma disciplina com o código de outra é recusado.
+    for (const id of ids) {
+      const dito = disciplinas.get(id)?.trim().toUpperCase();
+      const achada = todas.get(id);
+      if (dito && achada && achada.codigo.toUpperCase() !== dito) {
+        avisos.push(`A turma ${id} é de ${achada.codigo}, não de ${dito}: confira o código da disciplina e o \`turmaId\`.`);
+        todas.delete(id);
+      }
+    }
 
     let progress: Progress | null = null;
     try {
@@ -114,7 +157,7 @@ export class MontarGradeService {
     }
 
     const achadas = ids.filter((id) => todas.has(id)).map((id) => todas.get(id)!);
-    const naoEncontradas = ids.filter((id) => !todas.has(id));
+    const naoEncontradas = [...ids.filter((id) => !todas.has(id)), ...naoResolvidas];
     const escolha = achadas.map((a) => paraGrade(a, a.turma));
     const codigosEscolhidos = new Set(achadas.map((a) => a.codigo));
 
@@ -162,6 +205,22 @@ export class MontarGradeService {
       semTurmaQueCaiba,
       avisos,
       ...(simulacao ? { simulacao } : {}),
+    };
+  }
+
+  /** A turma (de qualquer curso) pelo id, a partir do painel dela; `null` se não existe, `'outro_periodo'` se não é do semestre da grade. */
+  private async dePainel(quem: Quem, conta: string | undefined, turmaId: string, periodo: string | null): Promise<{ codigo: string; nome: string; turma: TurmaOfertada } | 'outro_periodo' | null> {
+    let d: TurmaDetalhe;
+    try {
+      d = await this.consulta.verTurma(quem, conta, turmaId);
+    } catch {
+      return null;
+    }
+    if (periodo && d.periodo !== periodo) return 'outro_periodo';
+    return {
+      codigo: d.componente.codigo,
+      nome: d.componente.nome,
+      turma: { turmaId: d.turmaId, turma: d.turma, periodo: d.periodo, docentes: d.docentes, tipo: d.tipo, modalidade: '', situacao: '', local: d.local, vagas: null, horario: d.horario },
     };
   }
 }
