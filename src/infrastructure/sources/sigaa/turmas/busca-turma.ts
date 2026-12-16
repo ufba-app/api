@@ -153,10 +153,11 @@ export function montarBusca(form: FormularioBusca, filtro: FiltroTurmas, cursoPa
   }
   ligar('checkAnoPeriodo');
 
-  // O curso é o da pessoa, salvo quando ela pede outro (nome ou parte, como a unidade).
-  const cursoId = filtro.curso ? resolverOpcao('Curso', form.cursos, filtro.curso).id : cursoPadrao;
-  ligar('checkCurso');
-  campos['form:selectCurso'] = cursoId;
+  // Padrão: o curso da pessoa. `geral` deixa o filtro de curso desligado (busca em todos os cursos).
+  if (!filtro.geral) {
+    ligar('checkCurso');
+    campos['form:selectCurso'] = cursoPadrao;
+  }
   if (filtro.unidade) {
     ligar('checkUnidade');
     campos['form:selectUnidade'] = resolverOpcao('Unidade', form.unidades, filtro.unidade).id;

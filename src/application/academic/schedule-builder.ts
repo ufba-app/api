@@ -74,7 +74,8 @@ export class MontarGradeService {
   async montar(quem: Quem, conta: string | undefined, turmaIds: readonly string[]): Promise<GradeMontada> {
     const ids = [...new Set(turmaIds)].slice(0, MAX_TURMAS_NA_GRADE);
     const alvo = (await this.semestre?.resolver()) ?? undefined;
-    const oferta: TurmasOfertadas = await this.consulta.consultarTurmas(quem, conta, alvo ? { periodo: alvo } : {});
+    // Busca geral: a grade aceita turmas de qualquer curso, não só a do curso da pessoa.
+    const oferta: TurmasOfertadas = await this.consulta.consultarTurmas(quem, conta, { ...(alvo ? { periodo: alvo } : {}), geral: true });
     const periodo = alvo ?? oferta.componentes[0]?.turmas[0]?.periodo ?? null;
     const avisos: string[] = [];
     if (turmaIds.length > MAX_TURMAS_NA_GRADE) avisos.push(`Só as ${MAX_TURMAS_NA_GRADE} primeiras turmas entraram na grade.`);
@@ -104,7 +105,7 @@ export class MontarGradeService {
 
     const duplicadas = [...codigosEscolhidos].filter((c) => achadas.filter((a) => a.codigo === c).length > 1);
     if (duplicadas.length) avisos.push(`Mais de uma turma da mesma disciplina na escolha: ${duplicadas.join(', ')}.`);
-    if (naoEncontradas.length) avisos.push(`Estas turmas não estão na oferta do seu curso neste semestre: ${naoEncontradas.join(', ')}.`);
+    if (naoEncontradas.length) avisos.push(`Estas turmas não estão na oferta deste semestre: ${naoEncontradas.join(', ')}.`);
 
     const classificadas = classificarOfertas(oferta.componentes, progress);
     for (const i of classificadas.indisponiveis) {
