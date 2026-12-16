@@ -215,7 +215,7 @@ export const mcpProviders: Provider[] = [
       cofre: CofreSigaa,
       status: ConnectionStatus,
       departure: AccountDeparture,
-    ) => new WebSessionService(oauth, store, users, cofre, status, webEnv().authOrigin, Date.now, departure),
+    ) => new WebSessionService(oauth, store, users, cofre, status, webEnv().authOrigin, Date.now, departure, webEnv().extraRedirectOrigins),
     inject: [OAUTH_SERVICE, OAUTH_STORE, USER_DIRECTORY, CofreSigaa, ConnectionStatus, AccountDeparture],
   },
   {

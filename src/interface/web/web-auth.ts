@@ -50,6 +50,11 @@ export function validateOriginConfig(env: NodeJS.ProcessEnv, production: boolean
     if (auth.includes(',')) throw new Error('AUTH_ORIGIN: aceita uma origem só');
     check('AUTH_ORIGIN', auth);
   }
+  // Retornos extras do login (ex.: o web em localhost contra esta API): http só em loopback, mesmo em produção.
+  for (const o of originList(env.EXTRA_REDIRECT_ORIGINS)) {
+    const loopback = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(o);
+    if (!loopback) check('EXTRA_REDIRECT_ORIGINS', o);
+  }
 }
 
 /**
@@ -67,8 +72,10 @@ export function webEnv() {
   const authOrigin = (process.env.AUTH_ORIGIN ?? '').replace(/\/+$/, '') || webOrigin;
   // Origens da casa: as únicas aceitas no CORS e na checagem de Origin do CSRF.
   const origins = [...new Set([...webOrigins, authOrigin].filter(Boolean))];
+  // Origens extras só para o RETORNO do login (não entram no CORS nem no CSRF). Vazio por padrão.
+  const extraRedirectOrigins = originList(process.env.EXTRA_REDIRECT_ORIGINS);
   const secure = publicUrl.startsWith('https://');
-  return { publicUrl, webOrigin, webOrigins, authOrigin, origins, secure, cookieName: secure ? '__Host-ufba_session' : 'ufba_session' };
+  return { publicUrl, webOrigin, webOrigins, authOrigin, extraRedirectOrigins, origins, secure, cookieName: secure ? '__Host-ufba_session' : 'ufba_session' };
 }
 
 export function readCookie(req: Request, name: string): string | undefined {
