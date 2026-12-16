@@ -76,6 +76,7 @@ import { SigaaLink } from './infrastructure/sources/sigaa/sigaa-link';
 import { MoodleLink } from './infrastructure/sources/moodle/moodle-link';
 import { AuthenticatorsMcpAuth } from './interface/mcp/mcp-auth';
 import { McpUseCasesImpl } from './interface/mcp/mcp-use-cases';
+import { PublishedCalendar } from './application/calendar/published-calendar';
 import { SemestreDaMatriculaService } from './application/calendar/enrollment-term';
 import { OpcoesDeMatriculaService } from './application/academic/enrollment-options';
 import { MontarGradeService } from './application/academic/schedule-builder';
@@ -83,7 +84,7 @@ import { GradesSalvasService } from './application/academic/saved-grades.service
 import { SavedGradeRepository, SharedGradeLinks } from './application/ports/saved-grades';
 import { HmacSharedGradeLinks } from './infrastructure/crypto/shared-grade-links';
 import { CalendarLogRepository } from './application/ports/calendar';
-import { MCP_ACADEMIC, MCP_AUTH, MCP_CLINICA, MCP_MEMORY, MCP_USE_CASES } from './interface/mcp/mcp-ports';
+import { MCP_ACADEMIC, MCP_AUTH, MCP_CALENDAR, MCP_CLINICA, MCP_MEMORY, MCP_USE_CASES } from './interface/mcp/mcp-ports';
 import { AcademicReader } from './application/academic/academic-reader';
 import { CatalogService } from './application/academic/catalog.service';
 import { AcademicRepository } from './application/ports/academic';
@@ -377,6 +378,8 @@ export const mcpProviders: Provider[] = [
     useFactory: (repo: AcademicRepository, catalog: CatalogService) => new AcademicReader(repo, catalog),
     inject: [AcademicRepository, CatalogService],
   },
+  // Calendário acadêmico publicado (calendario_academico): só lê o que o serviço PublishedCalendar já entrega.
+  { provide: MCP_CALENDAR, useFactory: (calendar: PublishedCalendar) => calendar, inject: [PublishedCalendar] },
   {
     provide: MCP_AUTH,
     useFactory: (authenticators: Authenticator[], permissions: PermissionsService) =>
@@ -405,6 +408,7 @@ export const mcpExports = [
   MCP_MEMORY,
   MCP_CLINICA,
   MCP_ACADEMIC,
+  MCP_CALENDAR,
   SharedGradeLinks,
   GradesSalvasService,
   OAUTH_SERVICE,

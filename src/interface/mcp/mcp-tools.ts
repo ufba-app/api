@@ -5,6 +5,7 @@ import { CONNECT_PROMPT_NAME, CONNECT_PROMPT_TEXT } from '../../application/memo
 import { memoryInstructionsFor } from '../../application/memory/memory-proxy';
 import { isWebChatClient } from '../../application/memory/connect-guide';
 import { registerAcademicTools } from './academic-tools';
+import { registerCalendarTools } from './calendar-tools';
 import { registerClinicaTools } from './clinica-tools';
 import {
   PERMISSAO_AGENDA,
@@ -12,7 +13,7 @@ import {
   registerClinicaAgendaWriteTools,
   registerClinicaProcedimentoWriteTools,
 } from './clinica-write-tools';
-import { McpAcademic, McpClinica, McpMemory, McpPrincipal, McpUseCases } from './mcp-ports';
+import { McpAcademic, McpCalendar, McpClinica, McpMemory, McpPrincipal, McpUseCases } from './mcp-ports';
 import { run } from './tool-result';
 
 const FONTE = z
@@ -103,6 +104,7 @@ export function buildMcpServer(
   memory?: McpMemory,
   clinica?: McpClinica,
   academic?: McpAcademic,
+  calendar?: McpCalendar,
 ): McpServer {
   const withMemory = memory?.enabled() === true;
   const base = academic ? `${ACADEMIC_INSTRUCTIONS} ${PERFIL_INSTRUCTIONS}` : ACADEMIC_INSTRUCTIONS;
@@ -547,6 +549,7 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
   registerPermissionedTool(p, 'moodle.assignment_write', () => registerEntregaTools(server, uc, p));
 
   if (academic) registerAcademicTools(server, academic, p);
+  if (calendar) registerCalendarTools(server, calendar);
 
   if (p.siasb && clinica) {
     registerClinicaTools(server, clinica, p);
