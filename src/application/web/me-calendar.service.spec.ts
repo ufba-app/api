@@ -9,7 +9,7 @@ const Q = { userId: 'u1' };
 const NOW = new Date('2026-11-16T12:00:00Z');
 
 function cal(term: string, termStart: string, termEnd: string, nonTeachingDays: PublishedCalendarView['nonTeachingDays'] = []): PublishedCalendarView {
-  return { document: { term, publishedOn: null }, keyDates: { termStart, progress25: termStart, progress50: termStart, progress75: termStart, termEnd, internship: null }, nonTeachingDays } as unknown as PublishedCalendarView;
+  return { document: { term, publishedOn: null }, keyDates: { termStart, progress25: termStart, progress50: termStart, progress75: termStart, termEnd, internship: null }, nonTeachingDays, events: [] } as unknown as PublishedCalendarView;
 }
 const on = (name: string, date: string) => ({ name, when: { type: 'on' as const, date }, weekday: null, dateChanged: false });
 const between = (name: string, start: string, end: string) => ({ name, when: { type: 'between' as const, start, end }, weekday: null, dateChanged: false });
@@ -99,7 +99,7 @@ describe('MeCalendar: feriados e semestre', () => {
     });
     const r = await get(svc, '2026-07-08', '2026-08-19', 'disconnected');
     expect(r.term).toBe('2026.2'); // 3 dias de 2026.1 contra 3 de 2026.2: empate fica com o mais novo
-    expect(r.days.map((d) => d.date)).toEqual(['2026-07-09', '2026-08-18']);
+    expect(r.days.filter((d) => d.nonTeaching).map((d) => d.date)).toEqual(['2026-07-09', '2026-08-18']);
   });
 
   it('intervalo no recesso entre semestres: term null, mas feriados de um calendário ainda aparecem', async () => {
@@ -496,5 +496,40 @@ describe('MeCalendar: agenda do SIGAA salva no banco', () => {
     await tick();
     await tick();
     expect(new Set(await titulos(t.svc))).toEqual(new Set(['NOVA']));
+  });
+});
+
+describe('MeCalendar: períodos do calendário acadêmico', () => {
+  const comEventos = (events: unknown[]) => {
+    const c = cal('2027.1', '2027-03-15', '2027-07-22');
+    (c as unknown as { events: unknown[] }).events = events;
+    return build({ calendars: [c] });
+  };
+  const matricula = { section: 'MATRÍCULA GRADUAÇÃO', procedure: 'Matrícula', responsibles: ['Estudantes Grad'], description: 'Matrícula WEB SIGAA - Graduação', when: { type: 'between', start: '2027-02-24', end: '2027-02-26' }, additionalWindows: [], dateChanged: false, links: [] };
+
+  it('entram como itens `academic` em cada dia do período, com `period`, sem horário e sem fonte conectada', async () => {
+    const { svc } = comEventos([matricula]);
+    const r = await get(svc, '2027-02-20', '2027-03-01', 'disconnected');
+    const dias = r.days.filter((d) => d.items.some((i) => i.kind === 'academic'));
+    expect(dias.map((d) => d.date)).toEqual(['2027-02-24', '2027-02-25', '2027-02-26']);
+    expect(dias[1]!.items[0]).toEqual({
+      id: 'academic:2027.1:0-0:2027-02-25',
+      kind: 'academic',
+      source: 'academic',
+      title: 'Matrícula web',
+      courseName: null,
+      courseCode: null,
+      startsAt: null,
+      endsAt: null,
+      place: null,
+      period: { start: '2027-02-24', end: '2027-02-26', band: true },
+    });
+    expect(r.sources).toEqual([]);
+  });
+
+  it('só os dias do intervalo pedido', async () => {
+    const { svc } = comEventos([matricula]);
+    const r = await get(svc, '2027-02-25', '2027-02-25', 'disconnected');
+    expect(r.days.map((d) => d.date)).toEqual(['2027-02-25']);
   });
 });
