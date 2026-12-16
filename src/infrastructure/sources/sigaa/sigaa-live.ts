@@ -233,6 +233,23 @@ export class SigaaLive implements LiveSource {
   }
 
   /**
+   * Várias buscas na MESMA navegação: portal e menu uma vez (2 requisições) e um POST por busca, cada um partindo do formulário que a
+   * página da busca anterior devolveu (o ViewState já é o dela). Nada é guardado entre chamadas. Os resultados seguem a ordem dos filtros.
+   */
+  consultarTurmasEmLote(ctx: SourceContext, filtros: readonly FiltroTurmas[]): Promise<TurmasOfertadas[]> {
+    return this.usar(ctx, async (s) => {
+      let { form, cursoId } = await this.abrirBusca(s);
+      const resultados: TurmasOfertadas[] = [];
+      for (const [i, filtro] of filtros.entries()) {
+        const html = await s.postback(acaoDaBusca(form), this.montarOuErro(form, filtro, cursoId));
+        resultados.push(parse(() => parseTurmasOfertadas(html)));
+        if (i < filtros.length - 1) form = parse(() => parseFormularioBusca(html));
+      }
+      return resultados;
+    });
+  }
+
+  /**
    * Em quais dos 4 últimos semestres (janela fixa, até o seguinte ao atual) a disciplina teve turma em qualquer curso (busca geral). Portal e
    * menu uma vez só; cada semestre é um POST de busca reaproveitando o formulário da página anterior: 2 + 4 requisições, em sequência.
    */

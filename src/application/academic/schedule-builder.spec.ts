@@ -43,7 +43,7 @@ const progresso = {
 
 const montar = (o: { oferta?: TurmasOfertadas; progress?: Progress | Error } = {}) =>
   new MontarGradeService(
-    { consultarTurmas: async () => o.oferta ?? oferta } as unknown as ConsultaService,
+    { consultarTurmasEmLote: async (_q: unknown, _c: unknown, fs: unknown[]) => fs.map(() => o.oferta ?? oferta) } as unknown as ConsultaService,
     { progress: async () => (o.progress instanceof Error ? Promise.reject(o.progress) : { progress: o.progress ?? progresso }) },
     { resolver: async () => '2027.1' } as unknown as SemestreDaMatriculaService,
   );
@@ -77,7 +77,7 @@ describe('MontarGradeService', () => {
       simulation: { assumed: ['MAT9'], ignored: ['ZZZ1'] },
     } as unknown as Progress;
     const svc = new MontarGradeService(
-      { consultarTurmas: async () => oferta } as unknown as ConsultaService,
+      { consultarTurmasEmLote: async (_q: unknown, _c: unknown, fs: unknown[]) => fs.map(() => oferta) } as unknown as ConsultaService,
       { progress: async (_u: string, assume?: readonly string[]) => (pedidos.push(assume), { progress: prog }) },
       { resolver: async () => '2027.1' } as unknown as SemestreDaMatriculaService,
     );
@@ -101,9 +101,13 @@ describe('MontarGradeService', () => {
     ENGG55: { total: 1, truncado: false, componentes: [{ codigo: 'ENGG55', nome: 'Redes Industriais', turmas: [foraTurma('910', '01', [[5, '18:30', '20:20']])] }] },
   };
   const servico = () => {
-    const filtros: { disciplina?: string; geral?: boolean; periodo?: string }[] = [];
+    const lotes: { disciplina?: string; geral?: boolean; periodo?: string }[][] = [];
     const svc = new MontarGradeService(
-      { consultarTurmas: async (_q: unknown, _c: unknown, f: { disciplina?: string; geral?: boolean; periodo?: string }) => (filtros.push(f), f.disciplina ? (porCodigo[f.disciplina] ?? { total: 0, truncado: false, componentes: [] }) : oferta),
+      {
+        consultarTurmasEmLote: async (_q: unknown, _c: unknown, fs: { disciplina?: string; geral?: boolean; periodo?: string }[]) => (
+          lotes.push(fs),
+          fs.map((f) => (f.disciplina ? (porCodigo[f.disciplina] ?? { total: 0, truncado: false, componentes: [] }) : oferta))
+        ),
         verTurma: async (_q: unknown, _c: unknown, id: string) => {
           if (id !== '910') throw new Error('não achou');
           return { turmaId: '910', periodo: '2027.1', periodoLetivo: null, componente: { codigo: 'ENGG55', nome: 'Redes Industriais' }, turma: '01', tipo: 'REGULAR', cargaHoraria: 60, capacidade: 40, local: 'ENG', horario: null, docentes: [], vagasReservadas: [] };
@@ -112,13 +116,13 @@ describe('MontarGradeService', () => {
       { progress: async () => ({ progress: progresso }) },
       { resolver: async () => '2027.1' } as unknown as SemestreDaMatriculaService,
     );
-    return { svc, filtros };
+    return { svc, lotes };
   };
 
-  it('uma busca por disciplina (com filtro, geral, no período), além da oferta do curso', async () => {
-    const { svc, filtros } = servico();
-    await svc.montar(quem, undefined, ['900'], [], new Map([['900', 'mata63']]));
-    expect(filtros).toEqual([{ periodo: '2027.1' }, { periodo: '2027.1', disciplina: 'MATA63', geral: true }]);
+  it('uma navegação só: a busca do curso e uma busca por disciplina (com filtro, geral, no período)', async () => {
+    const { svc, lotes } = servico();
+    await svc.montar(quem, undefined, ['900', '910'], [], new Map([['900', 'mata63'], ['910', 'ENGG55']]), [{ disciplina: 'MATA63', turma: '02' }]);
+    expect(lotes).toEqual([[{ periodo: '2027.1' }, { periodo: '2027.1', disciplina: 'MATA63', geral: true }, { periodo: '2027.1', disciplina: 'ENGG55', geral: true }]]);
   });
 
   it('"turma 01" é resolvida DENTRO da disciplina: o mesmo número em outra disciplina não confunde', async () => {
@@ -151,7 +155,7 @@ describe('turma de outro curso e busca da oferta', () => {
   const comPainel = (paineis: Record<string, unknown>) => {
     const filtros: unknown[] = [];
     const svc = new MontarGradeService(
-      { consultarTurmas: async (_q: unknown, _c: unknown, f: unknown) => (filtros.push(f), oferta), verTurma: async (_q: unknown, _c: unknown, id: string) => { if (!paineis[id]) throw new Error('não achou'); return paineis[id]; } } as unknown as ConsultaService,
+      { consultarTurmasEmLote: async (_q: unknown, _c: unknown, fs: unknown[]) => (filtros.push(...fs), fs.map(() => oferta)), verTurma: async (_q: unknown, _c: unknown, id: string) => { if (!paineis[id]) throw new Error('não achou'); return paineis[id]; } } as unknown as ConsultaService,
       { progress: async () => ({ progress: progresso }) },
       { resolver: async () => '2027.1' } as unknown as SemestreDaMatriculaService,
     );

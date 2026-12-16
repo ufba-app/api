@@ -87,7 +87,12 @@ export class MontarGradeService {
     const alvo = (await this.semestre?.resolver()) ?? undefined;
     // A oferta é a do curso da pessoa (uma busca com filtro, que o SIGAA atende). Turma de OUTRO curso não aparece nela: é buscada
     // pelo id logo abaixo. Uma busca geral sem nenhum filtro não serve aqui (o SIGAA devolve vazio, e a grade dizia "sem oferta").
-    const oferta: TurmasOfertadas = await this.consulta.consultarTurmas(quem, conta, alvo ? { periodo: alvo } : {});
+    // Tudo numa navegação só do SIGAA: a busca do curso e uma busca por disciplina (2 + N requisições, não 3 por busca).
+    const codigos = [...new Set([...ids.flatMap((i) => (disciplinas.has(i) ? [disciplinas.get(i)!.trim().toUpperCase()] : [])), ...porNumero.map((x) => x.disciplina.trim().toUpperCase())])];
+    const [oferta, ...porCodigo] = await this.consulta.consultarTurmasEmLote(quem, conta, [
+      alvo ? { periodo: alvo } : {},
+      ...codigos.map((disciplina) => ({ ...(alvo ? { periodo: alvo } : {}), disciplina, geral: true })),
+    ]);
     const periodo = alvo ?? oferta.componentes[0]?.turmas[0]?.periodo ?? null;
     const avisos: string[] = [];
     if (turmaIds.length > MAX_TURMAS_NA_GRADE) avisos.push(`Só as ${MAX_TURMAS_NA_GRADE} primeiras turmas entraram na grade.`);
@@ -102,14 +107,8 @@ export class MontarGradeService {
 
     // Cada turma que a pessoa quer na grade é CONFERIDA no SIGAA ao vivo pelo código da disciplina (uma busca por disciplina, com filtro,
     // em todos os cursos): o id tem que aparecer no resultado e o código tem que bater. É o que valida turma de outro curso.
-    const codigos = [...new Set([...ids.flatMap((i) => (disciplinas.has(i) ? [disciplinas.get(i)!.trim().toUpperCase()] : [])), ...porNumero.map((x) => x.disciplina.trim().toUpperCase())])];
-    for (const codigo of codigos) {
-      try {
-        const achadas = await this.consulta.consultarTurmas(quem, conta, { ...(alvo ? { periodo: alvo } : {}), disciplina: codigo, geral: true });
-        for (const c of achadas.componentes) for (const t of c.turmas) todas.set(t.turmaId, { codigo: c.codigo, nome: c.nome, turma: t });
-      } catch {
-        avisos.push(`Não consegui conferir a disciplina ${codigo} no SIGAA agora.`);
-      }
+    for (const achadas of porCodigo) {
+      for (const c of achadas.componentes) for (const t of c.turmas) todas.set(t.turmaId, { codigo: c.codigo, nome: c.nome, turma: t });
     }
 
     // Turma dita por "disciplina + número" (MATA63 turma 01): o número só vale DENTRO da disciplina, então se resolve no resultado da busca dela.
