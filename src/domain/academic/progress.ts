@@ -135,6 +135,8 @@ export interface ComponentProgress {
   late: boolean;
   /** Última tentativa no histórico (semestre, nota, situação); nulo se a pessoa nunca cursou este código. */
   lastAttempt: LastAttempt | null;
+  /** Disponível SÓ porque a simulação assumiu aprovação em matéria que a pessoa cursa agora (ver `buildProgress`). */
+  simulated?: boolean;
   /** A última tentativa foi reprovação ou trancamento e o componente ainda não foi cumprido nem está em curso. */
   toRedo: boolean;
 }
@@ -162,6 +164,8 @@ export interface Progress {
   requiredHoursToTake: number;
   currentTerm: number | null;
   terms: { min: number; avg: number; max: number };
+  /** Simulação pedida: matérias em curso assumidas como aprovadas (`assumed`) e as pedidas que não valiam (`ignored`). */
+  simulation: { assumed: string[]; ignored: string[] };
   divergences: {
     /** Pendentes do histórico que o Ativo não tem e nenhum componente dele substitui (obsoletas puras). */
     obsoletePending: string[];
@@ -188,7 +192,13 @@ export function parseHistoryEquivalences(lines: readonly string[]): { fulfilled:
 const byTermThenCode = (a: ComponentProgress, b: ComponentProgress) =>
   (a.term ?? Number.MAX_SAFE_INTEGER) - (b.term ?? Number.MAX_SAFE_INTEGER) || a.code.localeCompare(b.code);
 
-export function buildProgress(transcript: TranscriptInput, curriculum: CurriculumInput): Progress {
+/**
+ * `assume`: códigos de matérias que a pessoa CURSA AGORA e que devem valer como aprovadas só para liberar pré-requisitos (a nota pode
+ * já ser conhecida, mas o SIGAA ainda não fechou a matéria). Só vale para matéria em curso; qualquer outro código é ignorado (não
+ * dá para "simular" um passado que o histórico contradiz). A matéria assumida continua `ENROLLED` e não conta horas: o efeito é só
+ * liberar quem depende dela, que sai `AVAILABLE` com `simulated: true`. Sem `assume`, nada muda.
+ */
+export function buildProgress(transcript: TranscriptInput, curriculum: CurriculumInput, assume: readonly string[] = []): Progress {
   const components = curriculum.components;
   const doneDirect = new Set(transcript.entries.filter((e) => isCompleted(e.status)).map((e) => e.code));
 
@@ -231,6 +241,10 @@ export function buildProgress(transcript: TranscriptInput, curriculum: Curriculu
     ...transcript.pending.filter((p) => p.enrolled).map((p) => p.code),
   ]);
 
+  const asked = new Set(assume.map((c) => c.trim().toUpperCase()).filter((c) => c !== ''));
+  const assumed = new Set([...asked].filter((c) => enrolledCodes.has(c) && !done.has(c)));
+  const doneSim = new Set([...done, ...assumed]);
+
   const progressOf = (c: CurriculumComponentInput): ComponentProgress => {
     const base = {
       code: c.code,
@@ -265,13 +279,16 @@ export function buildProgress(transcript: TranscriptInput, curriculum: Curriculu
     if (enrolledCodes.has(c.code) || (c.equivalenceExpr && checkExpression(c.equivalenceExpr, enrolledCodes) === 'MET')) {
       return make('ENROLLED');
     }
-    const check = checkExpression(c.prerequisiteExpr, done);
-    if (check === 'MET') return make('AVAILABLE', { late, toRedo: failedBefore });
+    const check = checkExpression(c.prerequisiteExpr, doneSim);
+    if (check === 'MET') {
+      const simulated = assumed.size > 0 && checkExpression(c.prerequisiteExpr, done) !== 'MET';
+      return make('AVAILABLE', { late, toRedo: failedBefore, ...(simulated ? { simulated: true } : {}) });
+    }
     return make('BLOCKED', {
       late,
       toRedo: failedBefore,
       prerequisiteUnverifiable: check === 'UNKNOWN',
-      missingPrerequisites: check === 'NOT_MET' ? citedCodes(c.prerequisiteExpr).filter((x) => !done.has(x)) : [],
+      missingPrerequisites: check === 'NOT_MET' ? citedCodes(c.prerequisiteExpr).filter((x) => !doneSim.has(x)) : [],
     });
   };
 
@@ -334,6 +351,7 @@ export function buildProgress(transcript: TranscriptInput, curriculum: Curriculu
     requiredHoursToTake: required.filter((c) => c.state === 'AVAILABLE' || c.state === 'BLOCKED').reduce((s, c) => s + c.hours, 0),
     currentTerm: transcript.currentTerm,
     terms: { min: curriculum.minTerms, avg: curriculum.avgTerms, max: curriculum.maxTerms },
+    simulation: { assumed: [...assumed].sort(), ignored: [...asked].filter((c) => !assumed.has(c)).sort() },
     divergences: {
       obsoletePending: obsoletePending.sort(),
       substitutedPending: substitutedPending.sort((a, b) => a.code.localeCompare(b.code)),

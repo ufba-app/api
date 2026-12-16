@@ -23,6 +23,8 @@ export interface Opcao<T> {
   carga: number | null;
   /** `disponivel`: pré-requisitos atendidos; `nao_verificado`: sem histórico, ou fora da estrutura do curso. */
   situacao: 'disponivel' | 'nao_verificado';
+  /** Só está disponível na SIMULAÇÃO: depende de a pessoa ser aprovada em matéria que cursa agora (`assumirAprovadas`). */
+  dependeDeSimulacao: boolean;
   /** O pré-requisito não é uma lista de códigos verificável: confira no SIGAA. */
   preRequisitoNaoVerificavel: boolean;
   turmas: T[];
@@ -97,7 +99,7 @@ export function classificarOfertas<T>(ofertados: readonly ComponenteComTurmas<T>
   for (const o of ofertados) {
     const cp = porCodigo.get(o.codigo);
     if (!cp) {
-      out.livres.push({ codigo: o.codigo, nome: o.nome, natureza: 'livre', semestreSugerido: null, atrasada: false, refazer: false, carga: null, situacao: 'nao_verificado', preRequisitoNaoVerificavel: false, turmas: o.turmas });
+      out.livres.push({ codigo: o.codigo, nome: o.nome, natureza: 'livre', semestreSugerido: null, atrasada: false, refazer: false, carga: null, situacao: 'nao_verificado', dependeDeSimulacao: false, preRequisitoNaoVerificavel: false, turmas: o.turmas });
       continue;
     }
     const natureza = NATUREZA[cp.nature];
@@ -117,6 +119,7 @@ export function classificarOfertas<T>(ofertados: readonly ComponenteComTurmas<T>
         refazer: cp.toRedo,
         carga: cp.hours,
         situacao: 'disponivel',
+        dependeDeSimulacao: cp.simulated === true,
         preRequisitoNaoVerificavel: cp.prerequisiteUnverifiable,
         turmas: o.turmas,
       };

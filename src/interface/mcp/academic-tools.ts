@@ -57,6 +57,7 @@ const componenteDoProgresso = (c: ComponentProgress, periodoAtual: number | null
   atrasada: c.late,
   refazer: c.toRedo,
   ultimaTentativa: tentativa(c.lastAttempt),
+  ...(c.simulated ? { dependeDeSimulacao: true } : {}),
 });
 
 /** Os cinco primeiros focos olham só os obrigatórios (as optativas, por padrão, estariam todas "disponíveis"). */
@@ -176,11 +177,20 @@ export function registerAcademicTools(server: McpServer, academic: McpAcademic, 
         'ATENÇÃO: ausente de `disponiveis` NÃO significa "falta" nem "erro": a pessoa pode já ter cumprido a matéria, inclusive ADIANTADA (de período à frente do atual). ' +
         '`resumo.cumpridasAdiantadas` lista essas obrigatórias e `foco: cumpridas` traz todas as cumpridas, cada uma com `situacao` (`cumprida`, `cumprida_adiantada`, `cumprida_por_equivalencia`). Antes de dizer que uma matéria falta, confira se ela não está aí. É uma ESTIMATIVA: ' +
         'confirme no SIGAA o que for decisivo. ' + LE_GRAVADO,
-      inputSchema: { foco: z.enum(FOCOS).optional().describe('Lista de componentes a trazer além do resumo. Sem ele, só o resumo.') },
+      inputSchema: {
+        foco: z.enum(FOCOS).optional().describe('Lista de componentes a trazer além do resumo. Sem ele, só o resumo.'),
+        assumirAprovadas: z
+          .array(z.string())
+          .max(12)
+          .optional()
+          .describe(
+            'SIMULAÇÃO: códigos de matérias que a pessoa CURSA AGORA e que devem valer como aprovadas, para liberar as que dependem delas (ela já sabe a nota ou o SIGAA ainda não fechou a matéria). Só vale para matéria em curso. O que só fica liberado por isso vem com `dependeDeSimulacao` e o resumo traz `simulacao`. Pergunte à pessoa; não assuma por conta própria.',
+          ),
+      },
     },
-    ({ foco }) =>
+    ({ foco, assumirAprovadas }) =>
       runAcademico(async () => {
-        const { progress: pr, importedAt } = await academic.progress(p.userId);
+        const { progress: pr, importedAt } = await academic.progress(p.userId, assumirAprovadas);
         return {
           estimativa: true,
           resumo: {
@@ -190,6 +200,7 @@ export function registerAcademicTools(server: McpServer, academic: McpAcademic, 
             percentualConcluido: pr.percentComplete,
             horasObrigatoriasACursar: pr.requiredHoursToTake,
             periodoAtual: pr.currentTerm,
+            ...(assumirAprovadas?.length ? { simulacao: { assumidas: pr.simulation.assumed, ignoradas: pr.simulation.ignored } } : {}),
             // Obrigatórias de períodos à frente que a pessoa JÁ cumpriu: não faltam, mesmo ausentes de `disponiveis`.
             cumpridasAdiantadas: pr.required.filter((c) => isAdvanced(c, pr.currentTerm)).map((c) => c.code),
             prazos: { minimo: pr.terms.min, medio: pr.terms.avg, maximo: pr.terms.max },

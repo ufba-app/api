@@ -295,6 +295,16 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
       inputSchema: {
         conta: CONTA,
         turmaIds: z.array(z.string()).min(1).max(12).describe('`turmaId` das turmas escolhidas (uma por disciplina).'),
+        assumirAprovadas: z
+          .array(z.string())
+          .max(12)
+          .optional()
+          .describe(
+            'SIMULAÇÃO: códigos de matérias que a pessoa CURSA AGORA e que devem valer como aprovadas para liberar as que dependem delas ' +
+              '(ela já sabe a nota, ou o SIGAA ainda não fechou a matéria). Só vale para matéria em curso; outras são ignoradas. As opções que ' +
+              'só existem por isso vêm marcadas `dependeDeSimulacao` e o resultado traz `simulacao`: diga à pessoa que dependem da aprovação. ' +
+              'Pergunte a ela quais matérias em curso ela considera aprovadas; não assuma por conta própria.',
+          ),
       },
     },
     (args) => run(() => uc.montarGrade(p, args)),
@@ -318,6 +328,16 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
         turmaIds: z.array(z.string()).min(1).max(12).describe('`turmaId` das turmas da grade (uma por disciplina), as mesmas de `montar_grade`.'),
         descricao: z.string().min(1).max(80).describe('Texto curto que identifica a grade, até 40 caracteres.'),
         letra: z.enum(['A', 'B', 'C']).optional().describe('Letra a usar ou sobrescrever. Sem ela, a menor letra livre.'),
+        assumirAprovadas: z
+          .array(z.string())
+          .max(12)
+          .optional()
+          .describe(
+            'SIMULAÇÃO: códigos de matérias que a pessoa CURSA AGORA e que devem valer como aprovadas para liberar as que dependem delas ' +
+              '(ela já sabe a nota, ou o SIGAA ainda não fechou a matéria). Só vale para matéria em curso; outras são ignoradas. As opções que ' +
+              'só existem por isso vêm marcadas `dependeDeSimulacao` e o resultado traz `simulacao`: diga à pessoa que dependem da aprovação. ' +
+              'Pergunte a ela quais matérias em curso ela considera aprovadas; não assuma por conta própria.',
+          ),
       },
     },
     (args) => run(() => uc.salvarGrade(p, args)),
@@ -356,6 +376,16 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
           .enum(['obrigatoria', 'optativa', 'complementar', 'livre'])
           .optional()
           .describe('Só esta natureza (os outros grupos vêm vazios). Sem ela, todas. Use quando a pessoa pedir só obrigatórias, só optativas etc.'),
+        assumirAprovadas: z
+          .array(z.string())
+          .max(12)
+          .optional()
+          .describe(
+            'SIMULAÇÃO: códigos de matérias que a pessoa CURSA AGORA e que devem valer como aprovadas para liberar as que dependem delas ' +
+              '(ela já sabe a nota, ou o SIGAA ainda não fechou a matéria). Só vale para matéria em curso; outras são ignoradas. As opções que ' +
+              'só existem por isso vêm marcadas `dependeDeSimulacao` e o resultado traz `simulacao`: diga à pessoa que dependem da aprovação. ' +
+              'Pergunte a ela quais matérias em curso ela considera aprovadas; não assuma por conta própria.',
+          ),
       },
     },
     (args) => run(() => uc.opcoesDeMatricula(p, args)),

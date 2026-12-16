@@ -5,7 +5,7 @@ import type { SemestreDaMatriculaService } from '../calendar/enrollment-term';
 import { ConsultaService, type Quem } from '../live/consulta.service';
 import type { TurmaOfertada, TurmasOfertadas } from '../ports/offered-classes';
 import { AcademicNotReadyError } from './academic-reader';
-import type { LeitorDeProgresso } from './enrollment-options';
+import { avisoDeSimulacao, type LeitorDeProgresso } from './enrollment-options';
 
 /** Teto de turmas numa grade: o que cabe numa semana de verdade e limita a resposta. */
 export const MAX_TURMAS_NA_GRADE = 12;
@@ -33,6 +33,8 @@ export interface OpcaoQueCabe {
   semestreSugerido: number | null;
   atrasada: boolean;
   refazer: boolean;
+  /** Só está disponível na simulação (`assumirAprovadas`). */
+  dependeDeSimulacao: boolean;
   /** Só as turmas que cabem na escolha. */
   turmas: { turmaId: string; turma: string; horario: string | null; local: string }[];
 }
@@ -54,6 +56,8 @@ export interface GradeMontada {
   /** Disciplinas que a pessoa pode cursar mas cujas turmas batem todas com a escolha. */
   semTurmaQueCaiba: { codigo: string; nome: string }[];
   avisos: string[];
+  /** Só com `assumirAprovadas`. */
+  simulacao?: { assumidas: string[]; ignoradas: string[] };
 }
 
 const paraGrade = (c: { codigo: string; nome: string }, t: TurmaOfertada): TurmaParaGrade => ({
@@ -77,7 +81,7 @@ export class MontarGradeService {
     private readonly semestre?: SemestreDaMatriculaService,
   ) {}
 
-  async montar(quem: Quem, conta: string | undefined, turmaIds: readonly string[]): Promise<GradeMontada> {
+  async montar(quem: Quem, conta: string | undefined, turmaIds: readonly string[], assumir: readonly string[] = []): Promise<GradeMontada> {
     const ids = [...new Set(turmaIds)].slice(0, MAX_TURMAS_NA_GRADE);
     const alvo = (await this.semestre?.resolver()) ?? undefined;
     // Busca geral: a grade aceita turmas de qualquer curso, não só a do curso da pessoa.
@@ -96,7 +100,7 @@ export class MontarGradeService {
 
     let progress: Progress | null = null;
     try {
-      progress = (await this.progresso.progress(quem.userId)).progress;
+      progress = (await this.progresso.progress(quem.userId, assumir)).progress;
     } catch (e) {
       if (!(e instanceof AcademicNotReadyError)) throw e;
       avisos.push(`${e.message} Enquanto isso, nada foi verificado contra o seu histórico.`);
@@ -119,6 +123,9 @@ export class MontarGradeService {
     if (naoEncontradas.length) avisos.push(`Estas turmas não estão na oferta deste semestre: ${naoEncontradas.join(', ')}.`);
 
     const classificadas = classificarOfertas(oferta.componentes, progress);
+    const simulacao = assumir.length > 0 && progress ? avisoDeSimulacao(progress.simulation, avisos) : undefined;
+    const simuladasEscolhidas = [...classificadas.obrigatorias, ...classificadas.optativas, ...classificadas.complementares].filter((o) => o.dependeDeSimulacao && codigosEscolhidos.has(o.codigo)).map((o) => o.codigo);
+    if (simuladasEscolhidas.length) avisos.push(`${simuladasEscolhidas.join(', ')} só vale(m) se a pessoa for aprovada em ${progress?.simulation.assumed.join(', ')}: depende(m) da simulação.`);
     for (const i of classificadas.indisponiveis) {
       if (!codigosEscolhidos.has(i.codigo)) continue;
       avisos.push(i.motivo === 'bloqueada' ? `${i.codigo} está bloqueada: faltam ${i.faltam.join(', ') || 'pré-requisitos'}.` : `${i.codigo} você já está cursando.`);
@@ -138,7 +145,7 @@ export class MontarGradeService {
             semTurmaQueCaiba.push({ codigo: o.codigo, nome: o.nome });
             return [];
           }
-          return [{ codigo: o.codigo, nome: o.nome, semestreSugerido: o.semestreSugerido, atrasada: o.atrasada, refazer: o.refazer, turmas: turmas.map((t) => ({ turmaId: t.turmaId, turma: t.turma, horario: t.horario?.codigo ?? null, local: t.local })) }];
+          return [{ codigo: o.codigo, nome: o.nome, semestreSugerido: o.semestreSugerido, atrasada: o.atrasada, refazer: o.refazer, dependeDeSimulacao: o.dependeDeSimulacao, turmas: turmas.map((t) => ({ turmaId: t.turmaId, turma: t.turma, horario: t.horario?.codigo ?? null, local: t.local })) }];
         });
 
     return {
@@ -153,6 +160,7 @@ export class MontarGradeService {
       opcoesQueCabem: { obrigatorias: cabem(classificadas.obrigatorias), optativas: cabem(classificadas.optativas), complementares: cabem(classificadas.complementares), livres: cabem(classificadas.livres) },
       semTurmaQueCaiba,
       avisos,
+      ...(simulacao ? { simulacao } : {}),
     };
   }
 }

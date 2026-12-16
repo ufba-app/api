@@ -68,6 +68,31 @@ describe('MontarGradeService', () => {
     expect(sem.turmas[0]).toMatchObject({ natureza: 'livre', atrasada: false });
   });
 
+  it('simulação: repassa o que assumir, marca o que depende dela e avisa', async () => {
+    const pedidos: (readonly string[] | undefined)[] = [];
+    const prog = {
+      ...progresso,
+      required: [cp('A1', 'REQUIRED', 'AVAILABLE', { simulated: true }), ...progresso.required.slice(1).map((c) => (c.code === 'B1' ? { ...c, simulated: true } : c))],
+      simulation: { assumed: ['MAT9'], ignored: ['ZZZ1'] },
+    } as unknown as Progress;
+    const svc = new MontarGradeService(
+      { consultarTurmas: async () => oferta } as unknown as ConsultaService,
+      { progress: async (_u: string, assume?: readonly string[]) => (pedidos.push(assume), { progress: prog }) },
+      { resolver: async () => '2027.1' } as unknown as SemestreDaMatriculaService,
+    );
+    const g = await svc.montar(quem, undefined, ['a-1'], ['MAT9', 'ZZZ1']);
+    expect(pedidos).toEqual([['MAT9', 'ZZZ1']]);
+    expect(g.simulacao).toEqual({ assumidas: ['MAT9'], ignoradas: ['ZZZ1'] });
+    expect(g.avisos).toEqual(expect.arrayContaining([expect.stringContaining('SIMULAÇÃO: assumindo aprovação em MAT9'), expect.stringContaining('A1 só vale(m) se a pessoa for aprovada em MAT9'), expect.stringContaining('Não foi possível assumir aprovação em ZZZ1')]));
+    expect(g.opcoesQueCabem.obrigatorias.find((o) => o.codigo === 'B1')).toMatchObject({ dependeDeSimulacao: true });
+  });
+
+  it('sem simulação, não há campo simulacao nem aviso de simulação', async () => {
+    const g = await montar().montar(quem, undefined, ['a-1']);
+    expect(g.simulacao).toBeUndefined();
+    expect(g.avisos.join(' ')).not.toContain('SIMULAÇÃO');
+  });
+
   it('duas turmas que batem: lista o choque com as disciplinas, dia e hora', async () => {
     const g = await montar().montar(quem, undefined, ['a-1', 'b-1']);
     expect(g.semConflitos).toBe(false);

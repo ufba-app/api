@@ -7,10 +7,12 @@ import { AcademicNotReadyError } from './academic-reader';
 
 /** O que este serviço lê da vida acadêmica (o `AcademicReader` serve). */
 export interface LeitorDeProgresso {
-  progress(userId: string): Promise<{ progress: Progress }>;
+  progress(userId: string, assume?: readonly string[]): Promise<{ progress: Progress }>;
 }
 
 export interface OpcoesDeMatricula extends Classificacao<TurmaOfertada> {
+  /** Só com `assumirAprovadas`: o que foi assumido e o que foi ignorado (não estava em curso). */
+  simulacao?: { assumidas: string[]; ignoradas: string[] };
   /** O semestre da matrícula (calendário acadêmico); nulo só se nem o calendário nem o SIGAA o informaram. */
   periodo: string | null;
   ofertaPublicada: boolean;
@@ -30,7 +32,7 @@ export class OpcoesDeMatriculaService {
     private readonly semestre?: SemestreDaMatriculaService,
   ) {}
 
-  async opcoes(quem: Quem, conta?: string, natureza?: Natureza): Promise<OpcoesDeMatricula> {
+  async opcoes(quem: Quem, conta?: string, natureza?: Natureza, assumir: readonly string[] = []): Promise<OpcoesDeMatricula> {
     const alvo = (await this.semestre?.resolver()) ?? undefined;
     const oferta = await this.consulta.consultarTurmas(quem, conta, alvo ? { periodo: alvo } : {});
     const periodo = alvo ?? oferta.componentes[0]?.turmas[0]?.periodo ?? null;
@@ -44,7 +46,7 @@ export class OpcoesDeMatriculaService {
     if (oferta.truncado) avisos.push('A oferta passou do limite de turmas e foi cortada: a lista pode estar incompleta.');
     let progress: Progress | null = null;
     try {
-      progress = (await this.progresso.progress(quem.userId)).progress;
+      progress = (await this.progresso.progress(quem.userId, assumir)).progress;
     } catch (e) {
       if (!(e instanceof AcademicNotReadyError)) throw e;
       avisos.push(`${e.message} Enquanto isso, nenhuma turma foi verificada contra o seu histórico.`);
@@ -52,7 +54,9 @@ export class OpcoesDeMatriculaService {
     if (progress?.sameCurriculum === false) avisos.push('O seu histórico é de outro currículo que o ativo do curso: a situação de cada disciplina é uma estimativa.');
 
     const classificadas = classificarOfertas(oferta.componentes, progress);
+    const simulacao = assumir.length > 0 && progress ? avisoDeSimulacao(progress.simulation, avisos) : undefined;
     return {
+      ...(simulacao ? { simulacao } : {}),
       ...(natureza ? filtrarPorNatureza(classificadas, natureza) : classificadas),
       periodo,
       ofertaPublicada: true,
@@ -62,4 +66,15 @@ export class OpcoesDeMatriculaService {
       avisos,
     };
   }
+}
+
+/** Texto do que a simulação fez (ou não pôde fazer); devolve o resumo para o campo `simulacao`. */
+export function avisoDeSimulacao(sim: { assumed: string[]; ignored: string[] }, avisos: string[]): { assumidas: string[]; ignoradas: string[] } {
+  if (sim.assumed.length > 0) {
+    avisos.push(`SIMULAÇÃO: assumindo aprovação em ${sim.assumed.join(', ')} (matérias em curso). As opções marcadas com \`dependeDeSimulacao\` só valem se ela for aprovada de fato; o SIGAA ainda não as libera.`);
+  }
+  if (sim.ignored.length > 0) {
+    avisos.push(`Não foi possível assumir aprovação em ${sim.ignored.join(', ')}: só vale para matéria que a pessoa cursa agora (e que ainda não está cumprida).`);
+  }
+  return { assumidas: sim.assumed, ignoradas: sim.ignored };
 }
