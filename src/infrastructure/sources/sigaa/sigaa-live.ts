@@ -233,7 +233,7 @@ export class SigaaLive implements LiveSource {
   }
 
   /**
-   * Em quais dos 4 últimos semestres (janela fixa, até o seguinte ao atual) a disciplina teve turma no curso da pessoa. Portal e
+   * Em quais dos 4 últimos semestres (janela fixa, até o seguinte ao atual) a disciplina teve turma em qualquer curso (busca geral). Portal e
    * menu uma vez só; cada semestre é um POST de busca reaproveitando o formulário da página anterior: 2 + 4 requisições, em sequência.
    */
   historicoOfertas(ctx: SourceContext, input: { disciplina: string; ate?: string }): Promise<HistoricoOfertas> {
@@ -253,7 +253,7 @@ export class SigaaLive implements LiveSource {
       const semestres: OfertaDoSemestre[] = [];
       let nome: string | null = null;
       for (const periodo of periodos) {
-        const html = await s.postback(acaoDaBusca(form), this.montarOuErro(form, { periodo, disciplina: codigo }, cursoId));
+        const html = await s.postback(acaoDaBusca(form), this.montarOuErro(form, { periodo, disciplina: codigo, geral: true }, cursoId));
         const achadas = parse(() => parseTurmasOfertadas(html)).componentes.filter((c) => c.codigo === codigo);
         const turmas = achadas.flatMap((c) => c.turmas);
         nome ??= achadas[0]?.nome ?? null;
@@ -271,7 +271,7 @@ export class SigaaLive implements LiveSource {
       // O semestre da matrícula sem turma desta disciplina pode ser só "a oferta ainda não saiu": uma busca do curso inteiro tira a dúvida.
       let ofertaPublicada = semestres[0].ofertada;
       if (!ofertaPublicada) {
-        const html = await s.postback(acaoDaBusca(form), this.montarOuErro(form, { periodo: periodos[0] }, cursoId));
+        const html = await s.postback(acaoDaBusca(form), this.montarOuErro(form, { periodo: periodos[0], geral: true }, cursoId));
         ofertaPublicada = parse(() => parseTurmasOfertadas(html)).total > 0;
       }
       return {

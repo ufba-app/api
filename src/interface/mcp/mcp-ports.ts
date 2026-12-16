@@ -245,7 +245,7 @@ export interface McpUseCases {
   montarGrade(p: McpPrincipal, input: MontarGradeInput): Promise<unknown>;
   /** As turmas do semestre da matrícula que a pessoa pode cursar, por natureza. Só leitura. */
   opcoesDeMatricula(p: McpPrincipal, input: OpcoesDeMatriculaInput): Promise<unknown>;
-  /** Em quais semestres uma disciplina foi ofertada (no curso da pessoa). Só leitura. */
+  /** Em quais semestres uma disciplina foi ofertada, em qualquer curso. Só leitura. */
   historicoOfertas(p: McpPrincipal, input: HistoricoOfertasInput): Promise<unknown>;
   /** Painel de uma turma ofertada (capacidade, vagas reservadas por curso). Só leitura. */
   verTurma(p: McpPrincipal, input: VerTurmaInput): Promise<unknown>;
