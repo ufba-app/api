@@ -1,6 +1,8 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { OpcoesDeMatriculaService } from '../../application/academic/enrollment-options';
 import { MontarGradeService } from '../../application/academic/schedule-builder';
+import { GradeInvalidaError, GradesSalvasService } from '../../application/academic/saved-grades.service';
+import type { SavedGradeCourse } from '../../application/ports/saved-grades';
 import { SemestreDaMatriculaService } from '../../application/calendar/enrollment-term';
 import { ConsultaService, EntregaInvalidaError, FonteNaoConectadaError, type Quem } from '../../application/live/consulta.service';
 import { DownloadLinks } from '../../application/live/download-links';
@@ -25,6 +27,7 @@ import type {
   OpcoesDeMatriculaInput,
   PostarForumInput,
   PrazosInput,
+  SalvarGradeInput,
   PrepararEnvioInput,
   VerTarefaInput,
   ListarAlunosInput,
@@ -55,6 +58,12 @@ export function normalizarNome(nome: string): string {
     .map((p, i) => (i > 0 && PARTICULAS.has(p) ? p : p.charAt(0).toLocaleUpperCase('pt-BR') + p.slice(1)))
     .join(' ');
 }
+
+const DIAS: Record<number, string> = { 1: 'domingo', 2: 'segunda', 3: 'terça', 4: 'quarta', 5: 'quinta', 6: 'sexta', 7: 'sábado' };
+const NATUREZA_SALVA = { obrigatoria: 'Obrigatória', optativa: 'Optativa', complementar: 'Complementar', livre: 'Livre' } as const;
+const INSTRUCAO_LINK_GRADE =
+  'Entregue o `link.url` à pessoa para ver as grades (calendário e imagem); ele abre sem login, só lê e vale até `link.validUntil`. ' +
+  'As grades vencem na data de `expiresAt`; depois disso a letra fica livre.';
 
 /** Acessos de um link de leitura no chat web: a ferramenta de URL pode repetir a requisição. */
 export const WEB_USOS = 3;
@@ -106,6 +115,7 @@ export class McpUseCasesImpl implements McpUseCases {
     @Optional() private readonly semestre?: SemestreDaMatriculaService,
     @Optional() private readonly opcoes?: OpcoesDeMatriculaService,
     @Optional() private readonly grade?: MontarGradeService,
+    @Optional() private readonly grades?: GradesSalvasService,
   ) {}
 
   async buscarEmails(p: McpPrincipal, i: BuscarEmailsInput) {
@@ -301,6 +311,41 @@ export class McpUseCasesImpl implements McpUseCases {
   async montarGrade(p: McpPrincipal, i: MontarGradeInput) {
     if (!this.grade) throw new Error('A montagem de grade não está disponível neste servidor.');
     return { grade: await this.grade.montar(quem(p), i.conta, i.turmaIds) };
+  }
+
+  async salvarGrade(p: McpPrincipal, i: SalvarGradeInput) {
+    if (!this.grade || !this.grades) throw new Error('As grades salvas não estão disponíveis neste servidor.');
+    const g = await this.grade.montar(quem(p), i.conta, i.turmaIds);
+    const recusa = (m: string) => new GradeInvalidaError('grade_invalida', m);
+    if (!g.ofertaPublicada || !g.periodo) throw recusa('Ainda não há oferta de turmas publicada para o semestre da matrícula: não há o que salvar.');
+    if (g.naoEncontradas.length) throw recusa(`Estas turmas não estão na oferta do semestre: ${g.naoEncontradas.join(', ')}. Confira os \`turmaId\` e tente de novo.`);
+    if (g.turmas.length === 0) throw recusa('Nenhuma turma na grade.');
+    const repetidas = [...new Set(g.turmas.map((t) => t.codigo).filter((c, n, todos) => todos.indexOf(c) !== n))];
+    if (repetidas.length) throw recusa(`Mais de uma turma da mesma disciplina (${repetidas.join(', ')}): escolha uma só por disciplina.`);
+    if (!g.semConflitos) {
+      const lista = g.conflitos.map((c) => `${c.a.codigo} × ${c.b.codigo} (${DIAS[c.dia] ?? c.dia}, ${c.inicio}-${c.fim})`).join('; ');
+      throw recusa(`A grade tem choque de horário e não foi salva: ${lista}. Troque uma das turmas e confirme de novo com a pessoa.`);
+    }
+    const courses: SavedGradeCourse[] = g.turmas.map((t) => ({
+      code: t.codigo,
+      name: t.nome,
+      group: t.turma,
+      schedule: t.horario ?? '',
+      place: t.local,
+      hours: t.carga ?? 0,
+      nature: NATUREZA_SALVA[t.natureza],
+      late: t.atrasada,
+      blocks: t.blocos.map((b) => ({ weekday: b.dia, start: b.inicio, end: b.fim })),
+    }));
+    const { ultimaData } = (await this.semestre?.janela()) ?? { ultimaData: null };
+    const salva = await this.grades.salvar(p.userId, { term: g.periodo, courses, description: i.descricao, letter: i.letra, ultimaDataDaJanela: ultimaData });
+    const avisos = [...g.avisos, ...g.turmas.filter((t) => !t.horario).map((t) => `${t.codigo} está sem horário publicado: ela aparece na lista da página, mas não no calendário.`)];
+    return { salva: true, ...salva, ...(avisos.length ? { avisos } : {}), instrucao: INSTRUCAO_LINK_GRADE };
+  }
+
+  async minhasGrades(p: McpPrincipal) {
+    if (!this.grades) throw new Error('As grades salvas não estão disponíveis neste servidor.');
+    return { ...(await this.grades.linkDasGrades(p.userId)), instrucao: INSTRUCAO_LINK_GRADE };
   }
 
   async opcoesDeMatricula(p: McpPrincipal, i: OpcoesDeMatriculaInput) {

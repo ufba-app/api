@@ -45,6 +45,8 @@ import { SiasbCopyRepository } from '../../application/ports/siasb-copy';
 import { PrismaSiasbCopyRepository } from './prisma-siasb-copy.repository';
 import { GmailSendAuditRepository } from '../../application/ports/gmail-send-audit';
 import { PrismaGmailSendAuditRepository } from './prisma-gmail-send-audit.repository';
+import { SavedGradeRepository } from '../../application/ports/saved-grades';
+import { PrismaSavedGradeRepository } from './prisma-saved-grade.repository';
 import { SiasbWriteAuditRepository } from '../../application/ports/siasb-write-audit';
 import { SourceHealthRepository } from '../../application/ports/source-health';
 import { PrismaSourceHealthRepository } from './prisma-source-health.repository';
@@ -75,6 +77,7 @@ import { PrismaService } from './prisma.service';
     { provide: SiasbCopyRepository, useClass: PrismaSiasbCopyRepository },
     { provide: SiasbWriteAuditRepository, useClass: PrismaSiasbWriteAuditRepository },
     { provide: GmailSendAuditRepository, useClass: PrismaGmailSendAuditRepository },
+    { provide: SavedGradeRepository, useClass: PrismaSavedGradeRepository },
     { provide: SourceHealthRepository, useClass: PrismaSourceHealthRepository },
     { provide: PushDeviceRepository, useClass: PrismaPushDeviceRepository },
     { provide: NotificationSettingRepository, useClass: PrismaNotificationSettingRepository },
@@ -108,6 +111,7 @@ import { PrismaService } from './prisma.service';
     SiasbCopyRepository,
     SiasbWriteAuditRepository,
     GmailSendAuditRepository,
+    SavedGradeRepository,
     SourceHealthRepository,
     PushDeviceRepository,
     NotificationSettingRepository,

@@ -475,6 +475,16 @@ POST /authorize/requests/{id}/deny      {}   → 200 { "redirectTo": "<redirect_
 - Revogar apaga os tokens do cliente, a senha do SIGAA cifrada para ele e as permissões dele (§5.3). Efeito imediato.
 - Cada app traz `permissions` (o que a pessoa liberou para ele); `DELETE /authorized-apps/{clientId}/permissions/{key}` → 204 retira uma só.
 
+## 7.1 Grades salvas por link assinado (`GET /shared-grades/{token}`)
+
+Público: sem cookie e sem `X-UFBA`; o CORS libera o painel (`/g/<token>` no web). O agente (MCP `salvar_grade` ou `minhas_grades`) devolve a URL
+`<WEB_ORIGIN principal>/g/<token>`; o token é `<userId>.<validade>.<HMAC>` (chave derivada da `SECRETS_KEY`, finalidade `ufba-platform/shared-grade-link/v1`;
+subir o `v1` invalida todos os links), vale **48 h**, só lê, e um link mostra **todas** as grades da pessoa (no máximo 3, letras A, B e C).
+
+- **200** `SharedGradesResponse` (`openapi.json`): `term`, `student` (nome completo, com caixa de nome próprio), `validUntil` (ISO, o fim do link), `plans[]` com `letter`, `description` (até 40 caracteres), `savedAt` e `courses[]` (`code`, `name`, `group`, `schedule`, `place`, `hours`, `nature`, `late`, `blocks[]` com `weekday` 2 segunda a 7 sábado e `start`/`end` em `HH:mm`). `plans` vazio = nenhuma grade salva (ou todas expiraram); `term` fica vazio nesse caso. `hours` é 0 quando a carga não é conhecida.
+- **404** `not_found`: token inválido (adulterado, malformado). **410** `link_expired`: passou de 48 h. A resposta nunca diz de quem é o token. `Cache-Control: no-store`.
+- As grades são uma **cópia** dos dados públicos de oferta tirada no salvamento (a página não tem a chave da senha do SIGAA). Todas expiram na MESMA data: o fim do período de trancamento do semestre da matrícula (calendário acadêmico); sem calendário publicado, 3 meses a partir do salvamento. A expiração libera a letra; a leitura filtra por `expires_at` e cada salvamento apaga as expiradas.
+
 ## 8. Dados (leitura ao vivo)
 
 Cookie de sessão **ou** `Authorization: Bearer`. Cada chamada consulta a fonte na hora; nada é gravado.

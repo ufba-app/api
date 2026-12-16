@@ -37,6 +37,7 @@ model User {
   siasbWriteAudits SiasbWriteAudit[]
   gmailSendAudits  GmailSendAudit[]
   sourceHealth     SourceHealth[]
+  savedGrades      SavedGrade[]
 
   @@map("users")
 }

@@ -97,9 +97,9 @@ describe('exigências da loja do Claude: todas as ferramentas do /mcp', () => {
     expect(instructions).toContain('memory_status');
   });
 
-  it('o conjunto é o esperado (casa 10 + clinica 7 + acadêmicas 10 + memory 20)', () => {
-    expect(tools).toHaveLength(47);
-    expect(new Set(tools.map((t) => t.name)).size).toBe(47);
+  it('o conjunto é o esperado (casa 12 + clinica 7 + acadêmicas 10 + memory 20)', () => {
+    expect(tools).toHaveLength(49);
+    expect(new Set(tools.map((t) => t.name)).size).toBe(49);
   });
 
   it('toda propriedade de todo inputSchema tem type (inclusive aninhadas)', () => {
@@ -135,7 +135,7 @@ describe('exigências da loja do Claude: todas as ferramentas do /mcp', () => {
   it('as acadêmicas, clinica_* e a leitura de memória são somente leitura', () => {
     const readOnly = tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name);
     const esperadas = [
-      'listar_contas', 'listar_cursos', 'prazos', 'ver_curso', 'ver_forum', 'ver_topico', 'listar_alunos', 'ver_tarefa', 'ver_aviso', 'consultar_turmas', 'ver_turma', 'historico_ofertas', 'opcoes_de_matricula', 'montar_grade', 'baixar_anexo',
+      'listar_contas', 'listar_cursos', 'prazos', 'ver_curso', 'ver_forum', 'ver_topico', 'listar_alunos', 'ver_tarefa', 'ver_aviso', 'consultar_turmas', 'ver_turma', 'historico_ofertas', 'minhas_grades', 'opcoes_de_matricula', 'montar_grade', 'baixar_anexo',
       'clinica_situacao', 'clinica_sessoes', 'clinica_prazo_marcacao', 'clinica_pacientes', 'clinica_vagas',
       'clinica_contexto_agendamento', 'clinica_progresso',
       'meu_perfil', 'meu_historico', 'meu_progresso', 'ver_grade', 'ver_componente',
@@ -152,6 +152,8 @@ describe('exigências da loja do Claude: todas as ferramentas do /mcp', () => {
     for (const n of ['memory_message_pop', 'memory_write_pages_batch', 'memory_write_page', 'memory_patch_page', 'memory_consolidate']) {
       expect(by(n)).toMatchObject({ readOnlyHint: false, destructiveHint: true });
     }
+    // salvar_grade grava só no banco da casa (nunca na fonte) e sobrescrever a letra é confirmado com a pessoa antes: não destrutiva.
+    expect(by('salvar_grade')).toMatchObject({ readOnlyHint: false, destructiveHint: false });
     for (const n of ['memory_handoff_begin', 'memory_handoff_accept', 'memory_message_send', 'memory_feedback']) {
       expect(by(n)).toMatchObject({ readOnlyHint: false, destructiveHint: false });
     }

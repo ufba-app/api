@@ -77,6 +77,7 @@
               "import_unavailable",
               "import_not_found",
               "curriculum_unavailable",
+              "link_expired",
               "internal_error"
             ]
           },
@@ -9039,6 +9040,165 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro `{ error, message }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/shared-grades/{token}": {
+      "get": {
+        "operationId": "getSharedGrades",
+        "summary": "Grades salvas abertas por link assinado (sem login, só leitura); 404 token inválido, 410 link vencido (48 h)",
+        "tags": [
+          "grades"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "token",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "term": {
+                      "type": "string"
+                    },
+                    "student": {
+                      "type": "string"
+                    },
+                    "validUntil": {
+                      "type": "string"
+                    },
+                    "plans": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "letter": {
+                            "type": "string",
+                            "enum": [
+                              "A",
+                              "B",
+                              "C"
+                            ]
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "savedAt": {
+                            "type": "string"
+                          },
+                          "courses": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "group": {
+                                  "type": "string"
+                                },
+                                "schedule": {
+                                  "type": "string"
+                                },
+                                "place": {
+                                  "type": "string"
+                                },
+                                "hours": {
+                                  "type": "number"
+                                },
+                                "nature": {
+                                  "type": "string",
+                                  "enum": [
+                                    "Obrigatória",
+                                    "Optativa",
+                                    "Complementar",
+                                    "Livre"
+                                  ]
+                                },
+                                "late": {
+                                  "type": "boolean"
+                                },
+                                "blocks": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "weekday": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 7
+                                      },
+                                      "start": {
+                                        "type": "string"
+                                      },
+                                      "end": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "weekday",
+                                      "start",
+                                      "end"
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "name",
+                                "group",
+                                "schedule",
+                                "place",
+                                "hours",
+                                "nature",
+                                "late",
+                                "blocks"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "letter",
+                          "description",
+                          "savedAt",
+                          "courses"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "term",
+                    "student",
+                    "validUntil",
+                    "plans"
+                  ]
                 }
               }
             }

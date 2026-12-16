@@ -125,6 +125,15 @@ export interface OpcoesDeMatriculaInput {
 }
 
 /** Disciplina pelo CÓDIGO. A janela é fixa: os 4 últimos semestres, até o seguinte ao atual. */
+export interface SalvarGradeInput {
+  conta?: string;
+  turmaIds: string[];
+  /** Texto curto (até 40 caracteres) que identifica a grade ("Manhãs livres"). */
+  descricao: string;
+  /** A, B ou C. Sem ela, a menor letra livre; com ela, sobrescreve. */
+  letra?: string;
+}
+
 export interface HistoricoOfertasInput {
   conta?: string;
   disciplina: string;
@@ -243,6 +252,10 @@ export interface McpUseCases {
   consultarTurmas(p: McpPrincipal, input: ConsultarTurmasInput): Promise<unknown>;
   /** A grade das turmas escolhidas: choques, semana e o que ainda cabe. Só leitura. */
   montarGrade(p: McpPrincipal, input: MontarGradeInput): Promise<unknown>;
+  /** Salva a grade (até 3 por pessoa, A, B, C) e devolve o link de 48 h para ver. Grava só no banco da casa, nunca na fonte. */
+  salvarGrade(p: McpPrincipal, input: SalvarGradeInput): Promise<unknown>;
+  /** As grades salvas da pessoa e um link novo de 48 h. Não consulta fonte nenhuma. */
+  minhasGrades(p: McpPrincipal): Promise<unknown>;
   /** As turmas do semestre da matrícula que a pessoa pode cursar, por natureza. Só leitura. */
   opcoesDeMatricula(p: McpPrincipal, input: OpcoesDeMatriculaInput): Promise<unknown>;
   /** Em quais semestres uma disciplina foi ofertada, em qualquer curso. Só leitura. */
