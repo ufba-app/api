@@ -115,6 +115,8 @@ export interface ConsultarTurmasInput extends FiltroTurmas {
 export interface MontarGradeInput {
   conta?: string;
   turmaIds: string[];
+  /** Matérias que a pessoa cursa agora e que devem valer como aprovadas (simulação). */
+  assumirAprovadas?: string[];
 }
 
 /** Sem filtros: o semestre é o da matrícula e o curso é o da pessoa. */
@@ -122,6 +124,8 @@ export interface OpcoesDeMatriculaInput {
   conta?: string;
   /** Só esta natureza (os outros grupos vêm vazios). */
   natureza?: 'obrigatoria' | 'optativa' | 'complementar' | 'livre';
+  /** Matérias que a pessoa cursa agora e que devem valer como aprovadas (simulação). */
+  assumirAprovadas?: string[];
 }
 
 /** Disciplina pelo CÓDIGO. A janela é fixa: os 4 últimos semestres, até o seguinte ao atual. */
@@ -130,6 +134,8 @@ export interface SalvarGradeInput {
   turmaIds: string[];
   /** Texto curto (até 40 caracteres) que identifica a grade ("Manhãs livres"). */
   descricao: string;
+  /** Mesma simulação de `montar_grade`: a grade pode depender de aprovação em matéria em curso. */
+  assumirAprovadas?: string[];
   /** A, B ou C. Sem ela, a menor letra livre; com ela, sobrescreve. */
   letra?: string;
 }

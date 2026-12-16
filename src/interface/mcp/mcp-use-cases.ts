@@ -310,12 +310,12 @@ export class McpUseCasesImpl implements McpUseCases {
 
   async montarGrade(p: McpPrincipal, i: MontarGradeInput) {
     if (!this.grade) throw new Error('A montagem de grade não está disponível neste servidor.');
-    return { grade: await this.grade.montar(quem(p), i.conta, i.turmaIds) };
+    return { grade: await this.grade.montar(quem(p), i.conta, i.turmaIds, i.assumirAprovadas) };
   }
 
   async salvarGrade(p: McpPrincipal, i: SalvarGradeInput) {
     if (!this.grade || !this.grades) throw new Error('As grades salvas não estão disponíveis neste servidor.');
-    const g = await this.grade.montar(quem(p), i.conta, i.turmaIds);
+    const g = await this.grade.montar(quem(p), i.conta, i.turmaIds, i.assumirAprovadas);
     const recusa = (m: string) => new GradeInvalidaError('grade_invalida', m);
     if (!g.ofertaPublicada || !g.periodo) throw recusa('Ainda não há oferta de turmas publicada para o semestre da matrícula: não há o que salvar.');
     if (g.naoEncontradas.length) throw recusa(`Estas turmas não estão na oferta do semestre: ${g.naoEncontradas.join(', ')}. Confira os \`turmaId\` e tente de novo.`);
@@ -350,7 +350,7 @@ export class McpUseCasesImpl implements McpUseCases {
 
   async opcoesDeMatricula(p: McpPrincipal, i: OpcoesDeMatriculaInput) {
     if (!this.opcoes) throw new Error('As opções de matrícula não estão disponíveis neste servidor.');
-    return { opcoes: await this.opcoes.opcoes(quem(p), i.conta, i.natureza) };
+    return { opcoes: await this.opcoes.opcoes(quem(p), i.conta, i.natureza, i.assumirAprovadas) };
   }
 
   async historicoOfertas(p: McpPrincipal, i: HistoricoOfertasInput) {

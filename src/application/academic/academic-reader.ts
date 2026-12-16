@@ -127,10 +127,10 @@ export class AcademicReader {
   }
 
   /** O histórico cruzado com a grade do curso (currículo Ativo). Sempre uma estimativa. */
-  async progress(userId: string): Promise<ProgressResult> {
+  async progress(userId: string, assume: readonly string[] = []): Promise<ProgressResult> {
     const { transcript, importedAt } = await this.stored(userId);
     const view = await this.curriculum(userId);
-    return { importedAt, progress: this.cross(transcript, view) };
+    return { importedAt, progress: this.cross(transcript, view, assume) };
   }
 
   /** A grade do curso da pessoa; com `term`, só os componentes daquele período. */
@@ -158,8 +158,8 @@ export class AcademicReader {
   }
 
   /** O mesmo cálculo da rota da Trajetória (`AcademicImports.progress`), sem o grafo de arestas. */
-  private cross(transcript: TranscriptContract, view: CurriculumView): Progress {
-    return buildProgress(toProgressInput(transcript), { ...view.curriculum, components: view.components });
+  private cross(transcript: TranscriptContract, view: CurriculumView, assume: readonly string[] = []): Progress {
+    return buildProgress(toProgressInput(transcript), { ...view.curriculum, components: view.components }, assume);
   }
 
   /** A grade guardada do curso da pessoa. Sem curso resolvido ou sem grade guardada, não vai ao SIGAA: pede a Trajetória. */

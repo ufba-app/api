@@ -292,3 +292,34 @@ describe('buildProgress: última tentativa e "a refazer"', () => {
     expect(find(build([]).required, 'FFF6')).toMatchObject({ lastAttempt: null, toRedo: false });
   });
 });
+
+describe('buildProgress: simulação de aprovação em matéria em curso (assume)', () => {
+  const get = (p: ReturnType<typeof buildProgress>, code: string) => [...p.required, ...p.electives, ...p.complementary].find((c) => c.code === code)!;
+
+  it('sem simulação nada muda: o que depende da matéria em curso segue bloqueado', () => {
+    const p = buildProgress(TRANSCRIPT, CURRICULUM);
+    expect(get(p, 'ELE01')).toMatchObject({ state: 'BLOCKED', missingPrerequisites: ['MAT02'] });
+    expect(p.simulation).toEqual({ assumed: [], ignored: [] });
+  });
+
+  it('assumindo aprovação em MAT02 (em curso), ELE01 fica disponível, marcada como simulada', () => {
+    const p = buildProgress(TRANSCRIPT, CURRICULUM, ['mat02']);
+    expect(get(p, 'ELE01')).toMatchObject({ state: 'AVAILABLE', simulated: true, missingPrerequisites: [] });
+    expect(p.simulation).toEqual({ assumed: ['MAT02'], ignored: [] });
+  });
+
+  it('a matéria assumida continua em curso e não conta horas; quem já era disponível não vira "simulada"', () => {
+    const real = buildProgress(TRANSCRIPT, CURRICULUM);
+    const p = buildProgress(TRANSCRIPT, CURRICULUM, ['MAT02']);
+    expect(get(p, 'MAT02').state).toBe('ENROLLED');
+    expect(p.hours.required.completed).toBe(real.hours.required.completed);
+    expect(get(p, 'ELE02').simulated).toBeUndefined();
+    expect(get(p, 'PROG2')).toMatchObject({ state: real.required.find((c) => c.code === 'PROG2')!.state });
+  });
+
+  it('só vale para matéria em curso: cumprida, bloqueada ou inexistente é ignorada e não libera nada', () => {
+    const p = buildProgress(TRANSCRIPT, CURRICULUM, ['FIS01', 'PROG1', 'XXX999']);
+    expect(p.simulation).toEqual({ assumed: [], ignored: ['FIS01', 'PROG1', 'XXX999'] });
+    expect(get(p, 'ELE01').state).toBe('BLOCKED');
+  });
+});

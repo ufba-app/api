@@ -290,11 +290,21 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
         'sábado, ordenadas, prontas para desenhar um calendário), soma a `cargaTotal` quando todas são conhecidas e mostra o que ' +
         'AINDA CABE em `opcoesQueCabem` (só as disciplinas que ela pode cursar, por natureza, com as turmas que não batem) e ' +
         '`semTurmaQueCaiba` (código e nome das que ela pode cursar mas cujas turmas batem todas). `avisos` traz bloqueadas, em curso, turmas fora da ' +
-        'oferta e disciplina repetida. Chame de novo a cada troca de turma. Para MOSTRAR a grade, publique um calendário semanal ' +
+        'oferta e disciplina repetida. Chame de novo a cada troca de turma. Se a pessoa CURSA matérias agora, as que dependem delas aparecem bloqueadas até o SIGAA fechá-las: PERGUNTE se ela já sabe ou espera ser aprovada nelas e, se sim, chame de novo com `assumirAprovadas` (a resposta marca o que só vale por isso com `dependeDeSimulacao`). Para MOSTRAR a grade, publique um calendário semanal ' +
         'com `aulas` (por exemplo, como artefato), marcando os choques; se não puder, descreva por dia e hora. Só SIGAA. ' + AO_VIVO,
       inputSchema: {
         conta: CONTA,
         turmaIds: z.array(z.string()).min(1).max(12).describe('`turmaId` das turmas escolhidas (uma por disciplina).'),
+        assumirAprovadas: z
+          .array(z.string())
+          .max(12)
+          .optional()
+          .describe(
+            'SIMULAÇÃO: códigos de matérias que a pessoa CURSA AGORA e que devem valer como aprovadas para liberar as que dependem delas ' +
+              '(ela já sabe a nota, ou o SIGAA ainda não fechou a matéria). Só vale para matéria em curso; outras são ignoradas. As opções que ' +
+              'só existem por isso vêm marcadas `dependeDeSimulacao` e o resultado traz `simulacao`: diga à pessoa que dependem da aprovação. ' +
+              'Pergunte a ela quais matérias em curso ela considera aprovadas; não assuma por conta própria.',
+          ),
       },
     },
     (args) => run(() => uc.montarGrade(p, args)),
@@ -318,6 +328,16 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
         turmaIds: z.array(z.string()).min(1).max(12).describe('`turmaId` das turmas da grade (uma por disciplina), as mesmas de `montar_grade`.'),
         descricao: z.string().trim().min(1).max(40).describe('Texto curto que identifica a grade, até 40 caracteres.'),
         letra: z.enum(['A', 'B', 'C']).optional().describe('Letra a usar ou sobrescrever. Sem ela, a menor letra livre.'),
+        assumirAprovadas: z
+          .array(z.string())
+          .max(12)
+          .optional()
+          .describe(
+            'SIMULAÇÃO: códigos de matérias que a pessoa CURSA AGORA e que devem valer como aprovadas para liberar as que dependem delas ' +
+              '(ela já sabe a nota, ou o SIGAA ainda não fechou a matéria). Só vale para matéria em curso; outras são ignoradas. As opções que ' +
+              'só existem por isso vêm marcadas `dependeDeSimulacao` e o resultado traz `simulacao`: diga à pessoa que dependem da aprovação. ' +
+              'Pergunte a ela quais matérias em curso ela considera aprovadas; não assuma por conta própria.',
+          ),
       },
     },
     (args) => run(() => uc.salvarGrade(p, args)),
@@ -347,7 +367,7 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
         '`optativas`, `complementares` e `livres` (ofertadas ao curso mas fora da estrutura dele). Cada opção traz as turmas ' +
         'com horário (blocos de dia e hora) e vagas. `indisponiveis` lista o que está ofertado mas ela não pode (bloqueada por ' +
         'pré-requisito, com o que falta, ou já em curso); `jaCumpridas` conta as ofertadas já cumpridas e `cumpridas` lista TODAS as obrigatórias que a pessoa já cumpriu (ofertadas ou não), com `status` `cumprida`, `cumprida_adiantada` (de período à frente do atual) ou `cumprida_por_equivalencia`: uma matéria ausente de `obrigatorias` pode estar ali, já feita, e NÃO falta. `horasQueFaltam` por natureza ajuda a pesar ' +
-        'as escolhas. Use ANTES de montar uma grade ou quando perguntarem o que dá para pegar. Se `ofertaPublicada` for false, ' +
+        'as escolhas. Use ANTES de montar uma grade ou quando perguntarem o que dá para pegar. Se a pessoa CURSA matérias agora, as que dependem delas aparecem bloqueadas até o SIGAA fechá-las: PERGUNTE se ela já sabe ou espera ser aprovada nelas e, se sim, chame de novo com `assumirAprovadas` (a resposta marca o que só vale por isso com `dependeDeSimulacao`). Se `ofertaPublicada` for false, ' +
         'diga à pessoa que ainda não há oferta. A situação vem do histórico que a pessoa importou em "Vida acadêmica" (uma foto, ' +
         'não o SIGAA de agora); sem importação, nada é verificado e `avisos` diz isso. Só SIGAA. ' + AO_VIVO,
       inputSchema: {
@@ -356,6 +376,16 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
           .enum(['obrigatoria', 'optativa', 'complementar', 'livre'])
           .optional()
           .describe('Só esta natureza (os outros grupos vêm vazios). Sem ela, todas. Use quando a pessoa pedir só obrigatórias, só optativas etc.'),
+        assumirAprovadas: z
+          .array(z.string())
+          .max(12)
+          .optional()
+          .describe(
+            'SIMULAÇÃO: códigos de matérias que a pessoa CURSA AGORA e que devem valer como aprovadas para liberar as que dependem delas ' +
+              '(ela já sabe a nota, ou o SIGAA ainda não fechou a matéria). Só vale para matéria em curso; outras são ignoradas. As opções que ' +
+              'só existem por isso vêm marcadas `dependeDeSimulacao` e o resultado traz `simulacao`: diga à pessoa que dependem da aprovação. ' +
+              'Pergunte a ela quais matérias em curso ela considera aprovadas; não assuma por conta própria.',
+          ),
       },
     },
     (args) => run(() => uc.opcoesDeMatricula(p, args)),
