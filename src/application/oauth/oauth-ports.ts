@@ -141,7 +141,8 @@ export interface OAuthStore {
 
 /** Identifica ou cria o usuário (a ser ligado ao UserRepository do Núcleo). */
 export interface UserDirectory {
-  findOrCreateByEmail(email: string): Promise<{ id: string }>;
+  /** `name` (nome completo do Google) só preenche quem ainda não tem nome; nunca sobrescreve. */
+  findOrCreateByEmail(email: string, name?: string): Promise<{ id: string }>;
   /** Sem criar: quem ainda não tem conta volta null (convite pendente). */
   findByEmail(email: string): Promise<{ id: string } | null>;
   /** Para o /me. */
@@ -161,7 +162,7 @@ export interface GoogleLinkPort {
   /** URL do consentimento de LOGIN (só openid/email/profile, restrito ao domínio permitido). */
   startLoginUrl(callbackUrl: string, state: string): Promise<string>;
   /** Troca o code e devolve o e-mail verificado do domínio permitido; lança se não for. */
-  handleLoginCallback(code: string, callbackUrl: string): Promise<{ email: string }>;
+  handleLoginCallback(code: string, callbackUrl: string): Promise<{ email: string; name?: string }>;
 }
 
 export const CLASSROOM_LINK = Symbol('CLASSROOM_LINK');

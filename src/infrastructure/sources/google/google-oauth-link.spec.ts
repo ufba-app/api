@@ -37,6 +37,13 @@ describe('GoogleOAuthLink: login', () => {
     await expect(link.handleLoginCallback('code', 'cb')).resolves.toEqual({ email: 'luiz.a@ufba.br' });
   });
 
+  it('devolve o nome completo da conta Google (sem espaços nas pontas); sem nome, só o e-mail', async () => {
+    const com = build({ email: 'ana@ufba.br', email_verified: true, hd: 'ufba.br', name: '  Ana Maria da Silva ' });
+    await expect(com.link.handleLoginCallback('code', 'cb')).resolves.toEqual({ email: 'ana@ufba.br', name: 'Ana Maria da Silva' });
+    const sem = build({ email: 'ana@ufba.br', email_verified: true, hd: 'ufba.br' });
+    await expect(sem.link.handleLoginCallback('code', 'cb')).resolves.toEqual({ email: 'ana@ufba.br' });
+  });
+
   it.each([
     ['gmail pessoal', { email: 'x@gmail.com', email_verified: true }],
     ['domínio parecido', { email: 'x@ufba.br.evil.com', email_verified: true, hd: 'ufba.br.evil.com' }],

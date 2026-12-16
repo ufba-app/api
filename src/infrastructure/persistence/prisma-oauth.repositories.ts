@@ -223,14 +223,17 @@ function toTokenRecord(r: {
 export class PrismaUserDirectory implements UserDirectory {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findOrCreateByEmail(email: string): Promise<{ id: string }> {
+  async findOrCreateByEmail(email: string, name?: string): Promise<{ id: string }> {
     const key = email.trim().toLowerCase();
+    const nome = name?.trim() || null;
     const user = await this.prisma.user.upsert({
       where: { email: key },
-      create: { email: key },
+      create: { email: key, name: nome },
       update: {},
       select: { id: true },
     });
+    // Quem entrou antes de o nome ser gravado ganha o nome no próximo login; um nome já guardado nunca é sobrescrito.
+    if (nome) await this.prisma.user.updateMany({ where: { id: user.id, name: null }, data: { name: nome } });
     return { id: user.id };
   }
 

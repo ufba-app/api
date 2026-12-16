@@ -207,11 +207,11 @@ export class OAuthService {
     return this.deny(id);
   }
 
-  async identify(id: string, email: string): Promise<PendingAuthorization> {
+  async identify(id: string, email: string, name?: string): Promise<PendingAuthorization> {
     const p = await this.pending(id);
     const clean = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) throw new OAuthError('invalid_request', 'e-mail inválido');
-    const user = await this.users.findOrCreateByEmail(clean);
+    const user = await this.users.findOrCreateByEmail(clean, name);
     const next = { ...p, userId: user.id };
     await this.store.savePending(next);
     return next;

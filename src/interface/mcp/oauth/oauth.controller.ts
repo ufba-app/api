@@ -146,8 +146,8 @@ export class OAuthController {
     // Login do app web: identifica e emite o code direto (cliente da casa, sem consentimento).
     if (errorParam(req)) return this.webLoginError(res, p, 'Login cancelado na tela do Google.');
     try {
-      const { email } = await this.google.handleLoginCallback(code, `${baseUrl(req)}/oauth/callback/google`);
-      await this.oauth.identify(p.id, email);
+      const { email, name } = await this.google.handleLoginCallback(code, `${baseUrl(req)}/oauth/callback/google`);
+      await this.oauth.identify(p.id, email, name);
       return res.redirect(303, await this.oauth.complete(p.id));
     } catch (e) {
       return this.webLoginError(res, p, e instanceof Error ? e.message : 'Falha ao entrar com o Google.');
