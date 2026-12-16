@@ -289,7 +289,7 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
         'horário (`conflitos`, cada um com disciplinas, dia e hora; `semConflitos`), lista a semana em `aulas` (dia 1 domingo ... 7 ' +
         'sábado, ordenadas, prontas para desenhar um calendário), soma a `cargaTotal` quando todas são conhecidas e mostra o que ' +
         'AINDA CABE em `opcoesQueCabem` (só as disciplinas que ela pode cursar, por natureza, com as turmas que não batem) e ' +
-        '`semTurmaQueCaiba` (as que ela pode cursar mas todas as turmas batem). `avisos` traz bloqueadas, em curso, turmas fora da ' +
+        '`semTurmaQueCaiba` (código e nome das que ela pode cursar mas cujas turmas batem todas). `avisos` traz bloqueadas, em curso, turmas fora da ' +
         'oferta e disciplina repetida. Chame de novo a cada troca de turma. Para MOSTRAR a grade, publique um calendário semanal ' +
         'com `aulas` (por exemplo, como artefato), marcando os choques; se não puder, descreva por dia e hora. Só SIGAA. ' + AO_VIVO,
       inputSchema: {
