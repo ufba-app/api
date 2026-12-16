@@ -3,7 +3,7 @@ import type { Progress } from '../../domain/academic/progress';
 import { aulasDaSemana, conflitosDaEscolha, encaixe, type AulaDaGrade, type Conflito, type TurmaParaGrade } from '../../domain/academic/schedule-grid';
 import type { SemestreDaMatriculaService } from '../calendar/enrollment-term';
 import { ConsultaService, type Quem } from '../live/consulta.service';
-import type { TurmaOfertada, TurmasOfertadas } from '../ports/offered-classes';
+import type { TurmaDetalhe, TurmaOfertada, TurmasOfertadas } from '../ports/offered-classes';
 import { AcademicNotReadyError } from './academic-reader';
 import { avisoDeBloqueioPorEmCurso, avisoDeSimulacao, type LeitorDeProgresso } from './enrollment-options';
 
@@ -84,8 +84,9 @@ export class MontarGradeService {
   async montar(quem: Quem, conta: string | undefined, turmaIds: readonly string[], assumir: readonly string[] = []): Promise<GradeMontada> {
     const ids = [...new Set(turmaIds)].slice(0, MAX_TURMAS_NA_GRADE);
     const alvo = (await this.semestre?.resolver()) ?? undefined;
-    // Busca geral: a grade aceita turmas de qualquer curso, não só a do curso da pessoa.
-    const oferta: TurmasOfertadas = await this.consulta.consultarTurmas(quem, conta, { ...(alvo ? { periodo: alvo } : {}), geral: true });
+    // A oferta é a do curso da pessoa (uma busca com filtro, que o SIGAA atende). Turma de OUTRO curso não aparece nela: é buscada
+    // pelo id logo abaixo. Uma busca geral sem nenhum filtro não serve aqui (o SIGAA devolve vazio, e a grade dizia "sem oferta").
+    const oferta: TurmasOfertadas = await this.consulta.consultarTurmas(quem, conta, alvo ? { periodo: alvo } : {});
     const periodo = alvo ?? oferta.componentes[0]?.turmas[0]?.periodo ?? null;
     const avisos: string[] = [];
     if (turmaIds.length > MAX_TURMAS_NA_GRADE) avisos.push(`Só as ${MAX_TURMAS_NA_GRADE} primeiras turmas entraram na grade.`);
@@ -97,6 +98,14 @@ export class MontarGradeService {
 
     const todas = new Map<string, { codigo: string; nome: string; turma: TurmaOfertada }>();
     for (const c of oferta.componentes) for (const t of c.turmas) todas.set(t.turmaId, { codigo: c.codigo, nome: c.nome, turma: t });
+
+    // Ids fora da oferta do curso: o painel da turma (1 requisição por id) diz de que disciplina e semestre ela é. Só entra a do semestre
+    // da matrícula: turma de semestre passado ou futuro continua recusada.
+    for (const id of ids.filter((i) => !todas.has(i))) {
+      const achada = await this.dePainel(quem, conta, id, periodo);
+      if (achada === 'outro_periodo') avisos.push(`A turma ${id} não é de ${periodo}: só entram turmas do semestre da matrícula.`);
+      else if (achada) todas.set(id, achada);
+    }
 
     let progress: Progress | null = null;
     try {
@@ -162,6 +171,22 @@ export class MontarGradeService {
       semTurmaQueCaiba,
       avisos,
       ...(simulacao ? { simulacao } : {}),
+    };
+  }
+
+  /** A turma (de qualquer curso) pelo id, a partir do painel dela; `null` se não existe, `'outro_periodo'` se não é do semestre da grade. */
+  private async dePainel(quem: Quem, conta: string | undefined, turmaId: string, periodo: string | null): Promise<{ codigo: string; nome: string; turma: TurmaOfertada } | 'outro_periodo' | null> {
+    let d: TurmaDetalhe;
+    try {
+      d = await this.consulta.verTurma(quem, conta, turmaId);
+    } catch {
+      return null;
+    }
+    if (periodo && d.periodo !== periodo) return 'outro_periodo';
+    return {
+      codigo: d.componente.codigo,
+      nome: d.componente.nome,
+      turma: { turmaId: d.turmaId, turma: d.turma, periodo: d.periodo, docentes: d.docentes, tipo: d.tipo, modalidade: '', situacao: '', local: d.local, vagas: null, horario: d.horario },
     };
   }
 }

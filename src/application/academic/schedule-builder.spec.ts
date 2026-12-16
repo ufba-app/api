@@ -94,6 +94,51 @@ describe('MontarGradeService', () => {
     expect(g.avisos.join(' ')).not.toContain('SIMULAÇÃO');
   });
 
+  describe('turma de outro curso e busca da oferta', () => {
+  const painel = (id: string, periodo: string, codigo = 'FORA1') => ({
+    turmaId: id, periodo, periodoLetivo: null, componente: { codigo, nome: 'Disciplina de outro curso' }, turma: '01', tipo: 'REGULAR', cargaHoraria: 60, capacidade: 40,
+    local: 'ICS', horario: { codigo: '3M34', periodoLetivo: null, blocos: [{ dia: 3, inicio: '10:40', fim: '12:30' }] }, docentes: [], vagasReservadas: [],
+  });
+  const comPainel = (paineis: Record<string, unknown>) => {
+    const filtros: unknown[] = [];
+    const svc = new MontarGradeService(
+      { consultarTurmas: async (_q: unknown, _c: unknown, f: unknown) => (filtros.push(f), oferta), verTurma: async (_q: unknown, _c: unknown, id: string) => { if (!paineis[id]) throw new Error('não achou'); return paineis[id]; } } as unknown as ConsultaService,
+      { progress: async () => ({ progress: progresso }) },
+      { resolver: async () => '2027.1' } as unknown as SemestreDaMatriculaService,
+    );
+    return { svc, filtros };
+  };
+
+  it('a oferta é buscada no curso da pessoa, com período e SEM busca geral (a geral sem filtro voltava vazia)', async () => {
+    const { svc, filtros } = comPainel({});
+    await svc.montar(quem, undefined, ['a-1']);
+    expect(filtros).toEqual([{ periodo: '2027.1' }]);
+  });
+
+  it('turma de outro curso entra pelo painel, vale na grade e conta no choque de horário', async () => {
+    const { svc } = comPainel({ '777': painel('777', '2027.1') });
+    const g = await svc.montar(quem, undefined, ['a-1', '777']);
+    expect(g.naoEncontradas).toEqual([]);
+    expect(g.turmas.map((t) => [t.turmaId, t.codigo, t.horario])).toEqual([['a-1', 'A1', '24N12'], ['777', 'FORA1', '3M34']]);
+    expect(g.aulas.some((a) => a.codigo === 'FORA1' && a.dia === 3)).toBe(true);
+    expect(g.semConflitos).toBe(true);
+  });
+
+  it('turma de outro curso que bate com a escolha aparece como choque', async () => {
+    const { svc } = comPainel({ '778': { ...painel('778', '2027.1', 'FORA2'), horario: { codigo: '24N12', periodoLetivo: null, blocos: [{ dia: 2, inicio: '18:30', fim: '20:20' }] } } });
+    const g = await svc.montar(quem, undefined, ['a-1', '778']);
+    expect(g.semConflitos).toBe(false);
+  });
+
+  it('turma de OUTRO semestre (passado ou futuro) continua recusada, com aviso; id que não existe também', async () => {
+    const { svc } = comPainel({ '555': painel('555', '2026.1') });
+    const g = await svc.montar(quem, undefined, ['a-1', '555', '999']);
+    expect(g.naoEncontradas).toEqual(['555', '999']);
+    expect(g.turmas.map((t) => t.turmaId)).toEqual(['a-1']);
+    expect(g.avisos).toEqual(expect.arrayContaining([expect.stringContaining('A turma 555 não é de 2027.1')]));
+  });
+});
+
   it('duas turmas que batem: lista o choque com as disciplinas, dia e hora', async () => {
     const g = await montar().montar(quem, undefined, ['a-1', 'b-1']);
     expect(g.semConflitos).toBe(false);
