@@ -10,6 +10,7 @@ import {
   MCP_AUTH,
   MCP_CALENDAR,
   MCP_CLINICA,
+  MCP_REGRAS,
   MCP_MEMORY,
   MCP_USE_CASES,
   McpAcademic,
@@ -17,6 +18,7 @@ import {
   McpCalendar,
   McpClinica,
   McpMemory,
+  McpRegras,
   McpUseCases,
 } from './mcp-ports';
 
@@ -37,6 +39,7 @@ export class McpController {
     @Optional() @Inject(MCP_CLINICA) private readonly clinica?: McpClinica,
     @Optional() @Inject(MCP_ACADEMIC) private readonly academic?: McpAcademic,
     @Optional() @Inject(MCP_CALENDAR) private readonly calendar?: McpCalendar,
+    @Optional() @Inject(MCP_REGRAS) private readonly regras?: McpRegras,
   ) {}
 
   @Post()
@@ -60,6 +63,7 @@ export class McpController {
       this.clinica,
       this.academic,
       this.calendar,
+      this.regras,
     );
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

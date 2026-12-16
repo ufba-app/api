@@ -150,6 +150,15 @@ Uma ferramenta somente leitura, `calendario_academico(semestre?, procedimento?, 
 - `procedimento` filtra por texto (sem acento, caixa e hífen; início de palavra) na seção, no procedimento **e na descrição**: no contrato matrícula, rematrícula, extraordinária e trancamento são linhas de `events`, sem campo próprio. No calendário 2026.2, matrícula, rematrícula e extraordinária são a seção `MATRÍCULA GRADUAÇÃO` (`procedure` "Matrícula"; a diferença está na descrição) e o trancamento é a seção `TRANCAMENTO`. Sem resultado, a resposta traz `aviso` com os procedimentos existentes.
 - A descrição manda o agente dar a data com `sourceUrl`, repetir `when.text` quando `when.type = undetermined` (nunca inventar data) e avisar quando `dateChanged`. Sem calendário publicado do semestre, o erro manda consultar o site da SUPAC.
 
+### Regras da graduação (`regras_ufba`)
+
+Uma ferramenta somente leitura, `regras_ufba(assunto?)`, que entrega as regras da graduação da UFBA (REGPG, resoluções do CAE, FAQ do UFBA SIM), cada regra com a fonte e um selo (CONFIRMADO (norma), CONFIRMADO (FAQ), NÃO CONFIRMADO). **Sem rede, sem banco, sem permissão do app.** Entra pela porta opcional `MCP_REGRAS` (`{ dir }`); sem ela a ferramenta não aparece. Código: `src/interface/mcp/regras-tools.ts`.
+
+- Os textos ficam em `config/regras/<assunto>.md` (a pasta `config/` já é copiada para a imagem do Docker) e são lidos do disco na primeira chamada de cada assunto. Para mudar uma regra, edite o `.md` por PR.
+- Assuntos (enum de `assunto`): `matricula-e-prioridade`, `carga-horaria-e-limites`, `quebra-de-pre-requisito`, `trancamento`, `equivalencias-e-aproveitamento`, `aprovacao-e-frequencia`, `componentes-e-matriz`. Sem `assunto`, devolve a lista com uma linha de "quando usar" cada; com `assunto`, `{ assunto, texto }`.
+- A descrição manda o agente: tratar NÃO CONFIRMADO como "verifique no SIGAA ou com o Colegiado" (nunca fato), dar a fonte, lembrar que PPC e Colegiado podem sobrepor o padrão, e buscar datas em `calendario_academico` e horas/prazos do aluno em `meu_progresso`.
+- `regras-tools.spec.ts` confere que a lista de assuntos bate com os arquivos e que os textos só citam (entre crases, `nome_com_sublinhado`) ferramentas registradas em `src/interface/mcp/`.
+
 ## Ferramentas das clínicas (SIASB)
 
 As ferramentas `clinica_*` de leitura leem o **SIASB** (clínicas-escola) ao vivo, em nome da pessoa, e **não gravam nada**. Quatro ferramentas de escrita existem, opt-in por permissão do app (seção abaixo). Não usam `fonte` nem `conta`: o SIASB tem uma conexão por pessoa e não passa pela `LiveSource`. Detalhes, rotas permitidas e privacidade em `docs/SIASB.md`.

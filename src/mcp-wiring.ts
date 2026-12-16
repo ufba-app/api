@@ -84,7 +84,8 @@ import { GradesSalvasService } from './application/academic/saved-grades.service
 import { SavedGradeRepository, SharedGradeLinks } from './application/ports/saved-grades';
 import { HmacSharedGradeLinks } from './infrastructure/crypto/shared-grade-links';
 import { CalendarLogRepository } from './application/ports/calendar';
-import { MCP_ACADEMIC, MCP_AUTH, MCP_CALENDAR, MCP_CLINICA, MCP_MEMORY, MCP_USE_CASES } from './interface/mcp/mcp-ports';
+import { MCP_ACADEMIC, MCP_AUTH, MCP_CALENDAR, MCP_CLINICA, MCP_MEMORY, MCP_REGRAS, MCP_USE_CASES } from './interface/mcp/mcp-ports';
+import { REGRAS_DIR } from './interface/mcp/regras-tools';
 import { AcademicReader } from './application/academic/academic-reader';
 import { CatalogService } from './application/academic/catalog.service';
 import { AcademicRepository } from './application/ports/academic';
@@ -380,6 +381,8 @@ export const mcpProviders: Provider[] = [
   },
   // Calendário acadêmico publicado (calendario_academico): só lê o que o serviço PublishedCalendar já entrega.
   { provide: MCP_CALENDAR, useFactory: (calendar: PublishedCalendar) => calendar, inject: [PublishedCalendar] },
+  // Regras da graduação (regras_ufba): textos em config/regras (a imagem do Docker copia config/).
+  { provide: MCP_REGRAS, useValue: { dir: REGRAS_DIR } },
   {
     provide: MCP_AUTH,
     useFactory: (authenticators: Authenticator[], permissions: PermissionsService) =>
@@ -409,6 +412,7 @@ export const mcpExports = [
   MCP_CLINICA,
   MCP_ACADEMIC,
   MCP_CALENDAR,
+  MCP_REGRAS,
   SharedGradeLinks,
   GradesSalvasService,
   OAUTH_SERVICE,
