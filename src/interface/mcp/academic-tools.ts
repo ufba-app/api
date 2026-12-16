@@ -3,7 +3,7 @@ import { z } from 'zod/v4';
 import { AcademicNotReadyError, ComponentNotFoundError } from '../../application/academic/academic-reader';
 import type { TranscriptContract } from '../../application/academic/transcript/contract';
 import type { CatalogComponent } from '../../application/ports/catalog';
-import type { ComponentProgress, Progress } from '../../domain/academic/progress';
+import { isAdvanced, type ComponentProgress, type Progress } from '../../domain/academic/progress';
 import { toBahiaIso } from './clinica-tools';
 import type { McpAcademic, McpPrincipal } from './mcp-ports';
 import { falha, json } from './tool-result';
@@ -11,7 +11,7 @@ import { falha, json } from './tool-result';
 /** Perfil, histórico e grade do curso da pessoa (só aparecem quando o serviço tem o leitor da vida acadêmica). */
 export const FERRAMENTAS_ACADEMICAS = ['meu_perfil', 'meu_historico', 'meu_progresso', 'ver_grade', 'ver_componente'] as const;
 
-const FOCOS = ['disponiveis', 'bloqueadas', 'atrasadas', 'refazer', 'em_curso', 'optativas', 'complementares'] as const;
+const FOCOS = ['disponiveis', 'bloqueadas', 'atrasadas', 'refazer', 'em_curso', 'cumpridas', 'optativas', 'complementares'] as const;
 
 const LE_GRAVADO =
   'Lê o histórico que a pessoa importou em "Vida acadêmica" (no painel) e a grade do curso já guardada: não consulta o SIGAA e não grava nada. ' +
@@ -44,13 +44,14 @@ const horasDaNatureza = (h: Progress['hours']) => {
 
 const tentativa = (a: ComponentProgress['lastAttempt']) => (a ? { periodo: a.term, nota: a.grade, situacao: a.status } : null);
 
-const componenteDoProgresso = (c: ComponentProgress) => ({
+const componenteDoProgresso = (c: ComponentProgress, periodoAtual: number | null) => ({
   codigo: c.code,
   nome: c.name,
   carga: c.hours,
   natureza: NATUREZA[c.nature],
   periodo: c.term,
-  situacao: SITUACAO[c.state],
+  // Cumprida de período à frente do atual: `cumprida_adiantada` (não falta; é a matéria que a pessoa já adiantou).
+  situacao: isAdvanced(c, periodoAtual) ? 'cumprida_adiantada' : SITUACAO[c.state],
   preRequisitosFaltantes: c.missingPrerequisites,
   preRequisitoNaoVerificavel: c.prerequisiteUnverifiable,
   atrasada: c.late,
@@ -71,6 +72,8 @@ function doFoco(p: Progress, foco: (typeof FOCOS)[number]): ComponentProgress[] 
       return p.required.filter((c) => c.toRedo);
     case 'em_curso':
       return p.required.filter((c) => c.state === 'ENROLLED');
+    case 'cumpridas':
+      return p.required.filter((c) => c.state === 'DONE' || c.state === 'DONE_VIA_EQUIVALENCE');
     case 'optativas':
       return p.electives;
     case 'complementares':
@@ -169,7 +172,9 @@ export function registerAcademicTools(server: McpServer, academic: McpAcademic, 
         'Cruza o histórico da pessoa com o que o curso pede (currículo Ativo) e responde "o que falta" e "o que posso cursar agora". Sempre traz o resumo: ' +
         'horas necessárias, feitas e faltantes por natureza, percentual concluído, período atual, prazos mínimo/médio/máximo e divergências em relação ao ' +
         'currículo antigo. `foco` acrescenta uma lista de componentes: `disponiveis` (pré-requisitos atendidos), `bloqueadas` (com os pré-requisitos que ' +
-        'faltam), `atrasadas`, `refazer` e `em_curso` olham os obrigatórios; `optativas` e `complementares` listam essas naturezas. É uma ESTIMATIVA: ' +
+        'faltam), `atrasadas`, `refazer`, `em_curso` e `cumpridas` olham os obrigatórios; `optativas` e `complementares` listam essas naturezas. ' +
+        'ATENÇÃO: ausente de `disponiveis` NÃO significa "falta" nem "erro": a pessoa pode já ter cumprido a matéria, inclusive ADIANTADA (de período à frente do atual). ' +
+        '`resumo.cumpridasAdiantadas` lista essas obrigatórias e `foco: cumpridas` traz todas as cumpridas, cada uma com `situacao` (`cumprida`, `cumprida_adiantada`, `cumprida_por_equivalencia`). Antes de dizer que uma matéria falta, confira se ela não está aí. É uma ESTIMATIVA: ' +
         'confirme no SIGAA o que for decisivo. ' + LE_GRAVADO,
       inputSchema: { foco: z.enum(FOCOS).optional().describe('Lista de componentes a trazer além do resumo. Sem ele, só o resumo.') },
     },
@@ -185,6 +190,8 @@ export function registerAcademicTools(server: McpServer, academic: McpAcademic, 
             percentualConcluido: pr.percentComplete,
             horasObrigatoriasACursar: pr.requiredHoursToTake,
             periodoAtual: pr.currentTerm,
+            // Obrigatórias de períodos à frente que a pessoa JÁ cumpriu: não faltam, mesmo ausentes de `disponiveis`.
+            cumpridasAdiantadas: pr.required.filter((c) => isAdvanced(c, pr.currentTerm)).map((c) => c.code),
             prazos: { minimo: pr.terms.min, medio: pr.terms.avg, maximo: pr.terms.max },
             divergencias: {
               pendentesObsoletas: pr.divergences.obsoletePending,
@@ -193,7 +200,7 @@ export function registerAcademicTools(server: McpServer, academic: McpAcademic, 
               novasNoCurriculo: pr.divergences.newInCurriculum,
             },
           },
-          ...(foco ? { componentes: doFoco(pr, foco).map(componenteDoProgresso) } : {}),
+          ...(foco ? { componentes: doFoco(pr, foco).map((c) => componenteDoProgresso(c, pr.currentTerm)) } : {}),
           importadoEm: iso(importedAt),
         };
       }),

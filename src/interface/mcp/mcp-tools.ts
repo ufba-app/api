@@ -308,7 +308,7 @@ ${memoryInstructionsFor(p.clientName)}` : academicas },
         'período), do curso dela, separadas por natureza: `obrigatorias` (com o semestre sugerido; as atrasadas primeiro), ' +
         '`optativas`, `complementares` e `livres` (ofertadas ao curso mas fora da estrutura dele). Cada opção traz as turmas ' +
         'com horário (blocos de dia e hora) e vagas. `indisponiveis` lista o que está ofertado mas ela não pode (bloqueada por ' +
-        'pré-requisito, com o que falta, ou já em curso); `jaCumpridas` só conta. `horasQueFaltam` por natureza ajuda a pesar ' +
+        'pré-requisito, com o que falta, ou já em curso); `jaCumpridas` conta as ofertadas já cumpridas e `cumpridas` lista TODAS as obrigatórias que a pessoa já cumpriu (ofertadas ou não), com `status` `cumprida`, `cumprida_adiantada` (de período à frente do atual) ou `cumprida_por_equivalencia`: uma matéria ausente de `obrigatorias` pode estar ali, já feita, e NÃO falta. `horasQueFaltam` por natureza ajuda a pesar ' +
         'as escolhas. Use ANTES de montar uma grade ou quando perguntarem o que dá para pegar. Se `ofertaPublicada` for false, ' +
         'diga à pessoa que ainda não há oferta. A situação vem do histórico que a pessoa importou em "Vida acadêmica" (uma foto, ' +
         'não o SIGAA de agora); sem importação, nada é verificado e `avisos` diz isso. Só SIGAA. ' + AO_VIVO,
