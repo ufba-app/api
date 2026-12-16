@@ -1,4 +1,5 @@
 import { todayInBahia } from '../calendar/calendar-alerts';
+import { studentPeriods, type StudentPeriodDay } from '../calendar/student-periods';
 import type { PublishedCalendarView } from '../calendar/published-calendar';
 import type { AgendaSigaa } from '../ports/live-source';
 import type { SigaaAgendaStore } from '../ports/sigaa-agenda-store';
@@ -9,20 +10,23 @@ import { ApiError } from './web-api';
 
 export type CalendarSourceName = 'sigaa' | 'siasb';
 export type CalendarSourceStatus = 'ok' | 'failed' | 'reconnect_required';
-export type CalendarItemKind = 'class' | 'deadline' | 'exam' | 'session';
+export type CalendarItemKind = 'class' | 'deadline' | 'exam' | 'session' | 'academic';
 /** Estado do SIGAA nesta sessão (o mesmo de `/me`): só `connected` lê; `password_required`/`locked` pedem reconectar. */
 export type SigaaState = 'connected' | 'disconnected' | 'password_required' | 'locked';
 
 export interface CalendarItem {
   id: string;
   kind: CalendarItemKind;
-  source: CalendarSourceName;
+  /** `academic` = calendário acadêmico da UFBA (período de matrícula, trancamento...); não é uma fonte conectada. */
+  source: CalendarSourceName | 'academic';
   title: string;
   courseName: string | null;
   courseCode: string | null;
   startsAt: string | null;
   endsAt: string | null;
   place: string | null;
+  /** Só `academic`: o período inteiro; `band` = a tela o desenha como faixa contínua (há um item por dia). */
+  period?: { start: string; end: string; band: boolean };
 }
 
 export interface MeCalendarView {
@@ -146,6 +150,9 @@ export class MeCalendar {
       return r;
     };
     for (const [date, name] of calendar.nonTeaching) day(date).nonTeaching = { name };
+    for (const p of calendar.periods) {
+      day(p.date).items.push({ id: p.id, kind: 'academic', source: 'academic', title: p.title, courseName: null, courseCode: null, startsAt: null, endsAt: null, place: null, period: p.period });
+    }
     for (const it of [...classes.items, ...siasb.items]) {
       const when = it.startsAt ?? it.endsAt;
       if (!when) continue;
@@ -175,10 +182,14 @@ export class MeCalendar {
   /** Dias sem aula do intervalo (de TODOS os calendários publicados) e o semestre que mais cobre o intervalo. */
   private async holidays(a: number, b: number) {
     const nonTeaching = new Map<string, string>();
+    const periods: StudentPeriodDay[] = [];
+    const from = dayStr(a);
+    const to = dayStr(b);
     let term: string | null = null;
     let termPeriod: SchedulePeriod | null = null;
     let best = 0;
     for (const c of await this.d.calendars.all()) {
+      periods.push(...studentPeriods(c, from, to));
       const start = parseDay(c.keyDates.termStart);
       const end = parseDay(c.keyDates.termEnd);
       if (start !== null && end !== null) {
@@ -201,7 +212,7 @@ export class MeCalendar {
         }
       }
     }
-    return { term, termPeriod, nonTeaching };
+    return { term, termPeriod, nonTeaching, periods };
   }
 
   /**

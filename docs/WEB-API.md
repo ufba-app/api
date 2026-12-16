@@ -364,6 +364,8 @@ O corpo é o contrato fiel ao PDF, sem a conferência interna: `{ contractVersio
 
 **Agenda do SIGAA salva.** Aulas, provas e prazos vêm da última leitura do SIGAA guardada (cifrada, uma por pessoa), então a rota responde na hora. Se essa leitura tem mais de 1 hora, o servidor relê o SIGAA em segundo plano (com a chave da sessão de quem abriu) e grava para a próxima abertura; a releitura que falha ou vem incompleta não troca a cópia. Sem cópia (primeira vez), lê ao vivo e grava. Quando a agenda vem da cópia, `sources[].readAt` (ISO) diz de quando é a leitura do SIGAA, e a resposta não entra no cache de 3 min da rota.
 
+**Períodos do calendário acadêmico (`kind: "academic"`).** Do calendário publicado da UFBA entram só os períodos que interessam ao aluno de GRADUAÇÃO (responsável "Estudantes Grad" e a divulgação do resultado da matrícula), mais "Início das aulas" e "Fim do semestre", já com nome curto ("Matrícula web", "Rematrícula web", "Trancamento de matrícula"...). `source: "academic"` (não é fonte conectada: vem mesmo sem SIGAA), sem horário, com `period: { start, end, band }`. Matrícula web e trancamento têm `band: true`: um item por dia do período, para o web desenhar uma faixa contínua; os outros períodos de vários dias trazem só o primeiro e o último dia. O mesmo período repetido em outra linha do calendário conta uma vez só. Período sem data ("a definir") não é enviado. A regra fica em `application/calendar/student-periods.ts`.
+
 ```
 { from, to, term: "2026.2" | null,
   days: [{ date, nonTeaching: { name } | null, items: Item[] }],     // só dias com algo, em ordem

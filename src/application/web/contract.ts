@@ -699,10 +699,12 @@ export const MeCalendarItem = z.object({
   id: z.string(),
   /**
    * `class` = aula (recorrência da turma no SIGAA, fora de feriado e dia sem aula); `deadline` = entrega e `exam` = prova/avaliação
-   * (as datas que o SIGAA expõe; só `source: "sigaa"`); `session` = sessão da clínica marcada no SIASB.
+   * (as datas que o SIGAA expõe; só `source: "sigaa"`); `session` = sessão da clínica marcada no SIASB; `academic` = período do
+   * calendário acadêmico que interessa ao aluno de graduação (matrícula, rematrícula, trancamento, início e fim do semestre, com nome curto).
    */
-  kind: z.enum(["class", "deadline", "exam", "session"]),
-  source: CalendarSource,
+  kind: z.enum(["class", "deadline", "exam", "session", "academic"]),
+  /** `academic` = calendário acadêmico da UFBA (não é uma fonte conectada). */
+  source: z.enum(["sigaa", "siasb", "academic"]),
   /** Aula: o nome da turma. Prazo/prova: a descrição no SIGAA. Sessão do SIASB: sempre "Sessão na clínica" (nunca dado de paciente). */
   title: z.string(),
   courseName: z.string().nullable(),
@@ -713,6 +715,11 @@ export const MeCalendarItem = z.object({
   endsAt: z.string().nullable(),
   /** Sala da aula, local da sessão ou "SIGAA" (prazo/prova). */
   place: z.string().nullable(),
+  /**
+   * Só `academic`: o período inteiro (AAAA-MM-DD). Com `band`, há um item por dia do período e a tela o desenha como faixa contínua;
+   * sem `band`, um período de vários dias traz só o primeiro e o último dia. Sem horário (`startsAt`/`endsAt` nulos).
+   */
+  period: z.object({ start: IsoDay, end: IsoDay, band: z.boolean() }).optional(),
 });
 
 export const MeCalendarResponse = z.object({
