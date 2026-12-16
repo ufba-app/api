@@ -12,7 +12,7 @@ Selos: **CONFIRMADO (norma)** = li a norma. **CONFIRMADO (FAQ)** = orientação 
 5. **O SIGAA pode aceitar mais que 540 h**: na migração de sistema, o UFBA SIM disse que configurou o limite "um pouco acima" de 540 h para não travar pedidos. O limite da norma continua sendo 540 h. **CONFIRMADO (FAQ)**. Fonte: FAQ UFBA SIM, pergunta "Haverá limite de carga horária para solicitar componentes?".
 6. **Outra norma de limite semestral?** O REGPG (art. 68, §2º, III) remete a "normativas internas" sobre limite de carga semestral. Não achei essa norma. **NÃO CONFIRMADO** que exista: não invente número além de 450/360/90/540.
 7. **Unidade de carga horária**: os componentes seguem a unidade padronizada de 15 h desde 2023.1 (considerando da Res. CAE 02/2026). Use para somar, mas leia a carga de cada turma no SIGAA. **CONFIRMADO (norma, em considerando)**. Fonte: Res. CAE 02/2026, 11/03/2026, preâmbulo.
-8. **Excesso de carga e prazo**: autorização fora do limite não pode violar o tempo máximo do curso (ver skill `trancamento`, regras de prazo). **CONFIRMADO (norma)**. Fonte: REGPG art. 7, §1º.
+8. **Excesso de carga e prazo**: autorização fora do limite não pode violar o tempo máximo do curso (ver assunto `trancamento`, regras de prazo). **CONFIRMADO (norma)**. Fonte: REGPG art. 7, §1º.
 
 ## Como usar ao montar grade
 

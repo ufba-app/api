@@ -11,16 +11,16 @@ Selos: **CONFIRMADO (norma)** = li a norma. **NÃO CONFIRMADO** = diga "verifiqu
 4. **Segunda chamada**: quem falta a uma avaliação pode pedir ao Departamento em até 5 dias úteis depois da prova, comprovando legislação específica, saúde (atestado) ou outro motivo aceito pelo professor. Faltar também à segunda chamada implica nota zero. **CONFIRMADO (norma)**. Fonte: REGPG art. 134, caput, incisos e §§ 1º a 3º.
 5. **Prova final / recuperação**: o REGPG não menciona prova final nem recuperação (busca no texto não achou). **CONFIRMADO (ausência no REGPG)**: não diga que existe; cada plano de ensino define o que houver.
 6. **Revisão de nota**: pedido fundamentado em até 3 dias úteis após o resultado; primeira instância é o professor, segunda é comissão do Departamento. **CONFIRMADO (norma)**. Fonte: REGPG art. 133.
-7. **Repetir disciplina**: o REGPG não limita o número de reprovações em um mesmo componente na graduação (a pós-graduação tem regra própria, fora deste escopo). O impacto vem do prazo máximo (skill `trancamento`) e do escalonamento. **CONFIRMADO (ausência de limite no REGPG)**. O PPC pode impor algo: na dúvida, Colegiado. O art. 66 (cancelamento) não menciona repetição como causa.
+7. **Repetir disciplina**: o REGPG não limita o número de reprovações em um mesmo componente na graduação (a pós-graduação tem regra própria, fora deste escopo). O impacto vem do prazo máximo (assunto `trancamento`) e do escalonamento. **CONFIRMADO (ausência de limite no REGPG)**. O PPC pode impor algo: na dúvida, Colegiado. O art. 66 (cancelamento) não menciona repetição como causa.
 8. **Efeito no escalonamento**: semestre em que o aluno reprovou em **todos** os componentes, por falta ou com nota 0,0, não conta como semestre cursado (SC); menos reprovações por falta é critério de desempate. **CONFIRMADO (norma)**. Fonte: Res. CAE 05/2026, art. 2, §2º e art. 4, V (aplicação gradual, ver `matricula-e-prioridade`).
 9. **Exercícios domiciliares** (regime excepcional): para saúde aguda (própria ou de familiar), gestante, pai/mãe de recém-nascido até 6 meses, adotante, representação oficial do Brasil, vítima de violência de gênero, ou outro caso aprovado por 2/3 do Colegiado. Só se aplica quando o afastamento passa de 25% da carga horária do componente no semestre. Componentes cursados assim não passam de 20% da carga total do curso (exceto gestante, pai/mãe de recém-nascido e adotante); atingido o limite, cabe trancamento especial por saúde, que não conta para integralização, coeficiente de rendimento nem escalonamento. O Colegiado dá parecer em até 10 dias úteis (prorrogáveis por 5). Alguns componentes podem ficar de fora, conforme o Departamento. **CONFIRMADO (norma)**. Fonte: Res. CAE 10/2024, 04/12/2024, arts. 2, 3, 4 e 6.
-10. **"Disciplina adiantada"**: assunto da skill `componentes-e-matriz` (regra 10a). Aqui só: não existe norma com esse nome (**NÃO CONFIRMADO** como figura própria).
+10. **"Disciplina adiantada"**: assunto `componentes-e-matriz` (regra 10a). Aqui só: não existe norma com esse nome (**NÃO CONFIRMADO** como figura própria).
 
 ## Como usar ao montar grade
 
 - Ao sugerir carga alta, avise que 75% de frequência vale por componente e que faltar muito em tudo gera RF.
-- Reprovou em X: X volta a ser pedido normalmente; confira pré-requisitos que dependiam dele (skill `quebra-de-pre-requisito`).
-- Afastamento por saúde ou gestação: apresente exercícios domiciliares e trancamento (skill `trancamento`), sempre como pedido ao Colegiado.
+- Reprovou em X: X volta a ser pedido normalmente; confira pré-requisitos que dependiam dele (assunto `quebra-de-pre-requisito`).
+- Afastamento por saúde ou gestação: apresente exercícios domiciliares e trancamento (assunto `trancamento`), sempre como pedido ao Colegiado.
 
 ## Fontes
 
