@@ -227,6 +227,22 @@ describe('datas de rodapé e dias soltos', () => {
   });
 });
 
+describe('dias não letivos em lista contínua ("23, 24 e 25/06")', () => {
+  const texto = 'São João 23, 24 e 25/06/2027 (qua, qui, sex)';
+
+  it('o dia do meio de um intervalo de dias não letivos conta como presente na saída', () => {
+    const c = base();
+    c.nonTeachingDays = [{ name: 'São João', when: { type: 'between', start: '2027-06-23', end: '2027-06-25' }, weekday: null, dateChanged: false }];
+    expect(checkCompleteness(c, texto)).toEqual([]);
+  });
+
+  it('continua apontando uma data que não está em nenhum intervalo', () => {
+    const c = base();
+    c.nonTeachingDays = [{ name: 'São João', when: { type: 'between', start: '2027-06-23', end: '2027-06-23' }, weekday: null, dateChanged: false }];
+    expect(checkCompleteness(c, texto).join(' ')).toMatch(/24\/06, 25\/06/);
+  });
+});
+
 describe('verified com dia não letivo não listado', () => {
   const texto = 'Matrícula 03/08 a 05/08/2026 Publicação 27/10/2026';
   const leitorFixo = (doc: CalendarDocument): CalendarReader => ({ read: async () => ({ document: doc }) });
