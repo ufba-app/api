@@ -100,6 +100,11 @@ export type ComponentState =
   | 'AVAILABLE'
   | 'BLOCKED';
 
+/** Cumprido (ou por equivalência) de um período do currículo À FRENTE do período atual da pessoa: matéria "adiantada". */
+export function isAdvanced(c: Pick<ComponentProgress, 'state' | 'term'>, currentTerm: number | null): boolean {
+  return (c.state === 'DONE' || c.state === 'DONE_VIA_EQUIVALENCE') && c.term !== null && currentTerm !== null && c.term > currentTerm;
+}
+
 /** A tentativa que vale no histórico: a última aprovada, se houve; senão a última. */
 export interface LastAttempt {
   /** "2025.2"; nulo nas linhas sem semestre (aproveitamento de estudos, dispensa). */

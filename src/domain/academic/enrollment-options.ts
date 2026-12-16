@@ -1,4 +1,4 @@
-import type { ComponentProgress } from './progress';
+import { isAdvanced, type ComponentProgress } from './progress';
 
 /** Natureza vista pelo aluno. `livre` = ofertada ao curso mas fora da estrutura curricular dele (ou natureza desconhecida). */
 export type Natureza = 'obrigatoria' | 'optativa' | 'complementar' | 'livre';
@@ -39,6 +39,13 @@ export interface Indisponivel {
   preRequisitoNaoVerificavel: boolean;
 }
 
+/** Obrigatória que a pessoa já cumpriu. `cumprida_adiantada` = de período à frente do atual: NÃO falta, não é erro da lista. */
+export interface Cumprida {
+  codigo: string;
+  semestreSugerido: number | null;
+  status: 'cumprida' | 'cumprida_adiantada' | 'cumprida_por_equivalencia';
+}
+
 export interface Classificacao<T> {
   obrigatorias: Opcao<T>[];
   optativas: Opcao<T>[];
@@ -47,12 +54,19 @@ export interface Classificacao<T> {
   indisponiveis: Indisponivel[];
   /** Ofertadas que a pessoa já cumpriu (só a contagem). */
   jaCumpridas: number;
+  /**
+   * TODAS as obrigatórias já cumpridas (ofertadas ou não), compactas, com status explícito. Quem não está em `obrigatorias` nem em
+   * `indisponiveis` pode estar aqui: ausência da lista de pendentes não significa que falta.
+   */
+  cumpridas: Cumprida[];
 }
 
 export interface ProgressoParaOpcoes {
   required: readonly ComponentProgress[];
   electives: readonly ComponentProgress[];
   complementary: readonly ComponentProgress[];
+  /** Período atual da pessoa; define o que é adiantada. */
+  currentTerm?: number | null;
 }
 
 /** Mantém só uma natureza: os outros grupos ficam vazios e `indisponiveis` só traz a dela. `jaCumpridas` continua sendo o total. */
@@ -64,6 +78,7 @@ export function filtrarPorNatureza<T>(c: Classificacao<T>, natureza: Natureza): 
     livres: natureza === 'livre' ? c.livres : [],
     indisponiveis: c.indisponiveis.filter((i) => i.natureza === natureza),
     jaCumpridas: c.jaCumpridas,
+    cumpridas: natureza === 'obrigatoria' ? c.cumpridas : [],
   };
 }
 
@@ -77,7 +92,7 @@ export function classificarOfertas<T>(ofertados: readonly ComponenteComTurmas<T>
   const porCodigo = new Map<string, ComponentProgress>();
   for (const c of [...(progresso?.required ?? []), ...(progresso?.electives ?? []), ...(progresso?.complementary ?? [])]) porCodigo.set(c.code, c);
 
-  const out: Classificacao<T> = { obrigatorias: [], optativas: [], complementares: [], livres: [], indisponiveis: [], jaCumpridas: 0 };
+  const out: Classificacao<T> = { obrigatorias: [], optativas: [], complementares: [], livres: [], indisponiveis: [], jaCumpridas: 0, cumpridas: cumpridasDe(progresso) };
 
   for (const o of ofertados) {
     const cp = porCodigo.get(o.codigo);
@@ -115,4 +130,17 @@ export function classificarOfertas<T>(ofertados: readonly ComponenteComTurmas<T>
   out.complementares.sort(porNome);
   out.livres.sort(porNome);
   return out;
+}
+
+/** Status da obrigatória cumprida; o de adiantada vale mesmo quando foi por equivalência. */
+export function statusDaCumprida(c: ComponentProgress, currentTerm: number | null): Cumprida['status'] {
+  return isAdvanced(c, currentTerm) ? 'cumprida_adiantada' : c.state === 'DONE_VIA_EQUIVALENCE' ? 'cumprida_por_equivalencia' : 'cumprida';
+}
+
+function cumpridasDe(progresso: ProgressoParaOpcoes | null): Cumprida[] {
+  const atual = progresso?.currentTerm ?? null;
+  return (progresso?.required ?? [])
+    .filter((c) => c.state === 'DONE' || c.state === 'DONE_VIA_EQUIVALENCE')
+    .map((c) => ({ codigo: c.code, semestreSugerido: c.term, status: statusDaCumprida(c, atual) }))
+    .sort((a, b) => (a.semestreSugerido ?? 99) - (b.semestreSugerido ?? 99) || a.codigo.localeCompare(b.codigo));
 }
