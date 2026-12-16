@@ -18,10 +18,18 @@ export class WebSessionService {
     private readonly now: () => number = Date.now,
     /** Memória compartilhada: o que fazer antes de excluir a conta. */
     private readonly departure?: AccountDeparture,
+    /** Origens aceitas no retorno do login (`LOGIN_REDIRECT_ORIGINS`); vazia = só a `AUTH_ORIGIN`. */
+    private readonly loginRedirectOrigins: readonly string[] = [],
   ) {}
 
   webRedirectUri(): string {
     return `${this.authOrigin.replace(/\/+$/, '')}/sign-in/callback`;
+  }
+
+  /** Os retornos válidos do login: a lista configurada, ou só o da casa (nada vem da requisição). */
+  webRedirectUris(): string[] {
+    if (!this.loginRedirectOrigins.length) return [this.webRedirectUri()];
+    return this.loginRedirectOrigins.map((o) => `${o.replace(/\/+$/, '')}/sign-in/callback`);
   }
 
   /** Cria/atualiza o cliente da casa no boot (redirect_uri segue a `AUTH_ORIGIN`/`WEB_ORIGIN` atual). */
@@ -29,7 +37,7 @@ export class WebSessionService {
     await this.store.upsertClient({
       clientId: WEB_CLIENT_ID,
       clientName: 'ufba.app',
-      redirectUris: [this.webRedirectUri()],
+      redirectUris: this.webRedirectUris(),
       createdAt: this.now(),
     });
   }
