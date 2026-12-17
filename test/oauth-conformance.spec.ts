@@ -122,6 +122,42 @@ describe('conformidade do OAuth do MCP (HTTP, aplicação real)', () => {
     });
   });
 
+  describe('(7) conector servido sob outro domínio/prefixo (MCP_PUBLIC_URL)', () => {
+    beforeAll(() => {
+      process.env.MCP_PUBLIC_URL = 'https://espectro.tech/ufba';
+    });
+    afterAll(() => {
+      delete process.env.MCP_PUBLIC_URL;
+    });
+
+    it('metadados anunciam o endereço do conector, mas o callback do Google segue o PUBLIC_URL', async () => {
+      const meta = (await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json()) as any;
+      expect(meta.issuer).toBe('https://espectro.tech/ufba');
+      expect(meta.authorization_endpoint).toBe('https://espectro.tech/ufba/authorize');
+      expect(meta.token_endpoint).toBe('https://espectro.tech/ufba/token');
+      expect(meta.registration_endpoint).toBe('https://espectro.tech/ufba/register');
+      const res = (await (await fetch(`${base}/.well-known/oauth-protected-resource`)).json()) as any;
+      expect(res).toMatchObject({ resource: 'https://espectro.tech/ufba/mcp', authorization_servers: ['https://espectro.tech/ufba'] });
+    });
+
+    it('401 do /mcp aponta o resource_metadata para o endereço do conector', async () => {
+      const r = await fetch(`${base}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+      expect(r.status).toBe(401);
+      expect(r.headers.get('www-authenticate')).toContain('resource_metadata="https://espectro.tech/ufba/.well-known/oauth-protected-resource"');
+    });
+
+    it('variantes .well-known com o caminho (RFC 8414/9728) só respondem para o caminho do conector', async () => {
+      const as = await fetch(`${base}/.well-known/oauth-authorization-server/ufba`);
+      expect(as.status).toBe(200);
+      expect(((await as.json()) as any).issuer).toBe('https://espectro.tech/ufba');
+      const pr = await fetch(`${base}/.well-known/oauth-protected-resource/ufba/mcp`);
+      expect(pr.status).toBe(200);
+      expect(((await pr.json()) as any).resource).toBe('https://espectro.tech/ufba/mcp');
+      expect((await fetch(`${base}/.well-known/oauth-authorization-server/outro`)).status).toBe(404);
+      expect((await fetch(`${base}/.well-known/oauth-protected-resource/ufba`)).status).toBe(404);
+    });
+  });
+
   afterAll(async () => {
     await app.close();
     await fake.stop();

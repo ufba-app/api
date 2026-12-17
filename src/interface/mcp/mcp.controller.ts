@@ -3,7 +3,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import type { Request, Response } from 'express';
 import { buildMcpServer } from './mcp-tools';
 import { McpClientTracker } from './client-tracker';
-import { baseUrl } from './oauth/base-url';
+import { mcpBaseUrl } from './oauth/base-url';
 import { resolveSiasbFlag } from './clinica-tools';
 import {
   MCP_ACADEMIC,
@@ -48,7 +48,7 @@ export class McpController {
     if (!principal) {
       res.setHeader(
         'WWW-Authenticate',
-        `Bearer realm="mcp", resource_metadata="${baseUrl(req)}/.well-known/oauth-protected-resource"`,
+        `Bearer realm="mcp", resource_metadata="${mcpBaseUrl(req)}/.well-known/oauth-protected-resource"`,
       );
       rpcError(res, 401, -32001, 'Não autenticado: envie Authorization: Bearer <token>');
       return;
@@ -58,7 +58,7 @@ export class McpController {
     const clientName = this.clients.resolve(req.headers.authorization, req.body);
     const server = buildMcpServer(
       this.useCases,
-      { ...principal, baseUrl: baseUrl(req), siasb, ...(clientName ? { clientName } : {}) },
+      { ...principal, baseUrl: mcpBaseUrl(req), siasb, ...(clientName ? { clientName } : {}) },
       this.memory,
       this.clinica,
       this.academic,

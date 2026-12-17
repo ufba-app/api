@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Header, HttpCode, Inject, Logger, Optional, Post, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { baseUrl } from './base-url';
+import { baseUrl, mcpBaseUrl, mcpPathPrefix } from './base-url';
 import { GOOGLE_LINK, GoogleLinkPort, OAUTH_STORE, OAuthStore } from '../../../application/oauth/oauth-ports';
 import { DEVICE_GRANT, DeviceAuthorizations } from '../../../application/memory/device-authorizations';
 import { AuthorizeParams, OAuthError, OAuthService, TokenParams } from '../../../application/oauth/oauth.service';
@@ -52,13 +52,37 @@ export class OAuthController {
 
   @Get('.well-known/oauth-protected-resource')
   protectedResource(@Req() req: Request) {
-    const base = baseUrl(req);
+    const base = mcpBaseUrl(req);
     return { resource: `${base}/mcp`, authorization_servers: [base], bearer_methods_supported: ['header'] };
+  }
+
+  /**
+   * Variante com o caminho do conector (RFC 9728): `/.well-known/oauth-protected-resource/ufba/mcp`. Só responde quando o
+   * caminho é o do `MCP_PUBLIC_URL` (prefixo + `/mcp`); qualquer outro vira 404.
+   */
+  @Get('.well-known/oauth-protected-resource/*path')
+  protectedResourceAt(@Req() req: Request, @Res() res: Response) {
+    if (!this.wellKnownPathOk(req, '/mcp')) return res.status(404).json({ error: 'not_found' });
+    return res.json(this.protectedResource(req));
+  }
+
+  @Get('.well-known/oauth-authorization-server/*path')
+  authorizationServerAt(@Req() req: Request, @Res() res: Response) {
+    if (!this.wellKnownPathOk(req, '')) return res.status(404).json({ error: 'not_found' });
+    return res.json(this.authorizationServer(req));
+  }
+
+  private wellKnownPathOk(req: Request, suffix: string): boolean {
+    const prefix = mcpPathPrefix();
+    if (!prefix) return false;
+    const raw = req.params.path as string | string[];
+    const path = '/' + (Array.isArray(raw) ? raw.join('/') : raw);
+    return path === `${prefix}${suffix}`;
   }
 
   @Get('.well-known/oauth-authorization-server')
   authorizationServer(@Req() req: Request) {
-    const base = baseUrl(req);
+    const base = mcpBaseUrl(req);
     return {
       issuer: base,
       authorization_endpoint: `${base}/authorize`,
