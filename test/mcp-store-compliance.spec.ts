@@ -121,6 +121,12 @@ describe('exigências da loja do Claude: todas as ferramentas do /mcp', () => {
     for (const t of tools) expect((t.annotations as { title?: string }).title).toBe(t.title);
   });
 
+  it('toda ferramenta memory_* diz que a memória fica guardada nos servidores do serviço', () => {
+    const memoria = tools.filter((t) => t.name.startsWith('memory_'));
+    expect(memoria.length).toBeGreaterThan(0);
+    for (const t of memoria) expect((t as { description?: string }).description).toMatch(/guardada nos servidores deste serviço/);
+  });
+
   it('Option<enum> do ai-memory (anyOf/oneOf com null, $ref): memory_feedback.signal e memory_message_send.nature têm type no nível da propriedade', () => {
     const props = (n: string) => (tools.find((t) => t.name === n)!.inputSchema as { properties: Record<string, any> }).properties;
     expect(props('memory_feedback').signal.type).toEqual(['string', 'null']);
