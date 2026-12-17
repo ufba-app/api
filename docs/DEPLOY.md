@@ -80,3 +80,17 @@ são migrados (cada pessoa conecta de novo).
 - O cookie de sessão vale para os dois painéis: ele é da API (`api.ufba.app`) e todos os hosts estão no mesmo site
   (`ufba.app`), então `SameSite=Lax` continua funcionando.
 - Trocar a ordem ou a lista só exige reiniciar (redeploy) a API. Os callbacks do Google (em `api.ufba.app`) não mudam.
+
+## Conector sob o domínio da Espectro (`MCP_PUBLIC_URL`)
+
+A loja de conectores do Claude exige que o endereço do servidor leve o nome de quem publica, não a marca UFBA. O conector é então anunciado como `https://espectro.tech/ufba` (variável opcional `MCP_PUBLIC_URL`, sem barra final). Ela vale **só** para o que o cliente MCP enxerga: metadados OAuth (`issuer`, `authorize`, `token`, `register`, device), `WWW-Authenticate` do `/mcp` e links de download/upload. O callback do Google, os cookies e o painel continuam no `PUBLIC_URL`. Sem a variável, nada muda.
+
+Proxy no host do site (`espectro.tech`), repassando para o serviço `api` (mantendo `Authorization`, corpo e sem buffer de resposta):
+
+| Pedido em `espectro.tech` | Vai para a API como |
+|---|---|
+| `/ufba/*` | `/*` (tira o prefixo `/ufba`) |
+| `/.well-known/oauth-authorization-server/ufba` | o mesmo caminho (a API responde) |
+| `/.well-known/oauth-protected-resource/ufba/mcp` | o mesmo caminho (a API responde) |
+
+Outros caminhos `.well-known/...` devolvem 404 na API. Endereço novo a conferir na loja: `https://espectro.tech/ufba/mcp`. O `api.ufba.app` segue funcionando para quem já conectou.
