@@ -331,8 +331,8 @@ describe('MCP + OAuth no AppModule (leitura ao vivo)', () => {
         arguments: { ref: 'https://ava.test/webservice/pluginfile.php/9/enunciado.txt', nome: 'enunciado.txt' },
       });
       const { link, comoBaixar } = text(r);
+      expect(comoBaixar).toBeUndefined();
       expect(link).toMatch(new RegExp(`^${base}/download/`));
-      expect(comoBaixar).toContain('curl');
       expect(moodleCalls).toEqual([]);
 
       const dl = await fetch(link);

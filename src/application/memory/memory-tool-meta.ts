@@ -133,11 +133,19 @@ export function memoryAnnotations(name: string): ToolAnnotations {
   return { title, readOnlyHint: false, destructiveHint: true, openWorldHint: false };
 }
 
+/**
+ * Exigência da loja: dizer em palavras claras O QUE é guardado e ONDE. Vai no fim da descrição de toda ferramenta de memória.
+ */
+export const MEMORY_STORAGE_NOTICE =
+  'Armazenamento: a memória (o texto que você grava, as mensagens e as passagens de bastão) fica guardada nos servidores deste serviço, ' +
+  'não no computador da pessoa, e é compartilhada com a equipe do projeto.';
+
 /** A ferramenta como vai para o cliente: schema com `type` em tudo, `title` e `annotations` da casa. */
 export function decorateTool(tool: RemoteTool): RemoteTool {
   const annotations = memoryAnnotations(tool.name);
   return {
     ...tool,
+    description: [tool.description?.trim(), MEMORY_STORAGE_NOTICE].filter(Boolean).join(' '),
     title: annotations.title,
     inputSchema: withTypes(tool.inputSchema) as Record<string, unknown>,
     annotations: { ...annotations } as Record<string, unknown>,

@@ -436,14 +436,13 @@ export class McpUseCasesImpl implements McpUseCases {
       const bloqueado = bloqueados.get(a.ref);
       if (bloqueado) return { nome: a.nome ?? bloqueado.name, aviso: bloqueado.message, abrirNoNavegador: bloqueado.viewUrl };
       const { id, expiresAt } = this.downloads.criar({ userId: p.userId, provider: fonte, conta, ref: a.ref, nome: a.nome, ...(web ? { usos: WEB_USOS, inline: true } : {}) });
-      const arquivo = (a.nome ?? 'anexo').replace(/["\\/]/g, '_');
       if (web) {
         // Só ajuda a inferir o tipo pela extensão: letras, números, `.`, `_`, `-` e espaço; sem `..` nem ponto no começo.
         const nome = (a.nome ?? '').replace(/[^\p{L}\p{N}._ -]/gu, '_').replace(/\.{2,}/g, '.').replace(/^[. ]+/, '').trim().slice(0, 100);
         return { nome: a.nome, link: `${base}/download/${id}${nome ? `/${encodeURIComponent(nome)}` : ''}`, expiraEm: expiresAt };
       }
       const link = `${base}/download/${id}`;
-      return { nome: a.nome, link, expiraEm: expiresAt, comoBaixar: `curl -fL -o "${arquivo}" "${link}"` };
+      return { nome: a.nome, link, expiraEm: expiresAt };
     });
 
     if (web) {
@@ -453,7 +452,7 @@ export class McpUseCasesImpl implements McpUseCases {
         : { usos: WEB_USOS, comoLer, arquivos };
     }
     return anexos.length === 1 && !i.anexos
-      ? { link: arquivos[0].link, expiraEm: arquivos[0].expiraEm, usoUnico: true, comoBaixar: arquivos[0].comoBaixar }
+      ? { link: arquivos[0].link, expiraEm: arquivos[0].expiraEm, usoUnico: true }
       : { usoUnico: true, arquivos };
   }
 }

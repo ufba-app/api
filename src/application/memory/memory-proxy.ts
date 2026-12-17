@@ -25,7 +25,7 @@ export interface MemoryClient {
 
 export const MEMORY_INSTRUCTIONS =
   'Este servidor também dá acesso à memória compartilhada da equipe (ferramentas `memory_*`). Sempre informe ' +
-  '`workspace` e `project` explicitamente. A memória guarda o que você escreve; nunca grave senhas, tokens ou dados ' +
+  '`workspace` e `project` explicitamente. A memória guarda o que você escreve (e as mensagens e passagens de bastão) nos servidores deste serviço, não no computador da pessoa; nunca grave senhas, tokens ou dados ' +
   'pessoais de outras pessoas. Existe captura automática das sessões quando o computador da pessoa está conectado e o ' +
   'repositório tem um `.ai-memory.toml` (sem ele, nada é capturado). Chame `memory_status` no começo de uma conversa ' +
   'em que a memória seja relevante. Só se você roda num terminal ou editor com acesso ao computador da pessoa E ela quiser ' +
@@ -35,7 +35,7 @@ export const MEMORY_INSTRUCTIONS =
 /** Para cliente de chat web/desktop (sem terminal): nada de oferta de conectar computador. */
 export const MEMORY_INSTRUCTIONS_WEB =
   'Este servidor também dá acesso à memória compartilhada da equipe (ferramentas `memory_*`). Sempre informe ' +
-  '`workspace` e `project` explicitamente. A memória guarda o que você escreve; nunca grave senhas, tokens ou dados ' +
+  '`workspace` e `project` explicitamente. A memória guarda o que você escreve (e as mensagens e passagens de bastão) nos servidores deste serviço, não no computador da pessoa; nunca grave senhas, tokens ou dados ' +
   'pessoais de outras pessoas. Chame `memory_status` no começo de uma conversa em que a memória seja relevante.';
 
 /** As instruções certas para o cliente (`clientInfo.name`); sem nome (desconhecido) vale o texto condicional. */

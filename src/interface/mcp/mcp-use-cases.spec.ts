@@ -10,12 +10,12 @@ function build(driveInfo: (ref: string) => unknown = () => null) {
 const base = { userId: 'u1', baseUrl: 'https://api.ufba.app' };
 
 describe('baixar_anexo: terminal x chat web', () => {
-  it('terminal/editor/desconhecido: link de uso único e comando curl, como antes', async () => {
+  it('terminal/editor/desconhecido: link de uso único, sem comando pronto (a loja não quer script devolvido pelo servidor)', async () => {
     for (const clientName of ['claude-code', undefined]) {
       const { uc, links } = build();
       const r = (await uc.baixarAnexo({ ...base, ...(clientName ? { clientName } : {}) }, { fonte: 'moodle', ref: 'https://ava.test/a.pdf', nome: 'Aula 1.pdf' })) as any;
       expect(r.usoUnico).toBe(true);
-      expect(r.comoBaixar).toContain('curl -fL -o "Aula 1.pdf"');
+      expect(r.comoBaixar).toBeUndefined();
       expect(r.comoLer).toBeUndefined();
       expect(r.link).toMatch(/^https:\/\/api\.ufba\.app\/download\/[\w-]+$/);
       const id = r.link.split('/').pop();
